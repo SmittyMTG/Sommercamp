@@ -153,6 +153,10 @@ class PasswordChangeRequest(BaseModel):
     new_password: str
 
 
+class IbanGet(BaseModel):
+    """Empty model for GET /api/me/iban"""
+
+
 class IbanUpdate(BaseModel):
     iban: str | None
 
@@ -445,6 +449,22 @@ def change_own_password(request: Request, payload: PasswordChangeRequest, db: Se
     return {"ok": True}
 
 
+@app.get("/api/me/iban")
+def get_own_iban(request: Request, db: Session = Depends(get_db)):
+    """Liest die eigene IBAN zurück — wird auf der Startseite als Task verwendet, wenn IBAN fehlt."""
+    username = get_current_user(request)
+    if not username:
+        return JSONResponse(status_code=401, content={"error": "unauthorized"})
+
+    me = db.query(User).filter(User.username == username).first()
+    if not me:
+        return JSONResponse(status_code=404, content={"error": "not found"})
+
+    # IBAN ist optional, kann leer bleiben — nur bei Bedarf zurückgeben
+    iban = me.iban or ""
+    return {"iban": iban}
+
+
 @app.patch("/api/me/iban")
 def update_own_iban(request: Request, payload: IbanUpdate, db: Session = Depends(get_db)):
     username = get_current_user(request)
@@ -462,9 +482,34 @@ def update_own_iban(request: Request, payload: IbanUpdate, db: Session = Depends
     if iban and iban.count(" ") > 2:
         return JSONResponse(status_code=400, content={"error": "IBAN hat zu viele Buchstern"})
 
+    old_iban = me.iban
     me.iban = iban if iban else None
     db.commit()
-    return {"iban": me.iban}
+
+    # IBAN-Änderung als Task-Benachrichtigung auf der Startseite eintragen —
+    # erscheint unter "Zu erledigen", wenn vorher keine IBAN bestand (vom alten Wert leer zu neu gesetzt)
+    if not old_iban:  # vom Leerzeichen zum Nicht-Leer oder zur Speicherung einer echten IBAN
+        _add_activity_log(db, username, username, "iban_updated", f"{username} hat eine IBAN hinterlegt.")
+    elif iban is None and not old_iban:
+        pass  # kein ActivityLog für leeren Wert zu leer (bereits vorhanden)
+
+    return {"iban": me.iban or ""}
+
+
+@app.delete("/api/me/iban")
+def delete_own_iban(request: Request, db: Session = Depends(get_db)):
+    """Löscht die eigene IBAN (setzt auf leer)."""
+    username = get_current_user(request)
+    if not username:
+        return JSONResponse(status_code=401, content={"error": "unauthorized"})
+
+    me = db.query(User).filter(User.username == username).first()
+    if not me:
+        return JSONResponse(status_code=404, content={"error": "not found"})
+
+    me.iban = None
+    db.commit()
+    return {"iban": None}
 
 
 _AVATAR_CONTENT_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
@@ -499,10 +544,19 @@ async def upload_own_avatar(request: Request, file: UploadFile = File(...), db: 
     return {"avatar_path": me.avatar_path}
 
 
+def _add_activity_log(db: Session, actor_username: str, affected_username: str | None, action: str, message: str):
+    """Fügt einen Eintrag in den ActivityLog hinzu — wird nach API-Aktionen aufgerufen."""
+    from sqlalchemy import text
+    db.execute(text(
+        f"""INSERT INTO {ActivityLog.__tablename__} (created_at, actor_username, affected_username, action, message)
+             VALUES (:created_at, :actor_username, :affected_username, :action, :message)"""
+    ), created_at=datetime.utcnow(), actor_username=actor_username,
+       affected_username=affected_username, action=action, message=message)
+    db.commit()
+
+
 @app.get("/api/activity")
 def get_my_activity(request: Request, db: Session = Depends(get_db)):
-    """Bis zu 3 aktuelle Log-Einträge, bei denen der eingeloggte User die
-    BETROFFENE (nicht auslösende) Person ist — für die Startseite. Ältere als 14 Tage werden ausgeblendet."""
     username = get_current_user(request)
     if not username:
         return JSONResponse(status_code=401, content={"error": "unauthorized"})
