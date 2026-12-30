@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1800" preserveAspectRatio="xMidYMid slice">
   <defs>
     <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b0a16"/><stop offset=".55" stop-color="#07060d"/><stop offset="1" stop-color="#050408"/></linearGradient>
-    <linearGradient id="f1" x1="1" y1="0" x2=".2" y2="1"><stop offset="0" stop-color="#3a1f63"/><stop offset=".45" stop-color="#1a1036"/><stop offset="1" stop-color="#07060d"/></linearGradient>
-    <linearGradient id="f2" x1="0" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#141a48"/><stop offset=".5" stop-color="#0c0d24"/><stop offset="1" stop-color="#060509"/></linearGradient>
-    <linearGradient id="f3" x1="1" y1="0" x2="0" y2=".9"><stop offset="0" stop-color="#4a1f3c"/><stop offset=".4" stop-color="#1f0f24"/><stop offset="1" stop-color="#07050b"/></linearGradient>
-    <linearGradient id="f4" x1="0" y1=".2" x2="1" y2="1"><stop offset="0" stop-color="#1b1445"/><stop offset=".5" stop-color="#0d0a1e"/><stop offset="1" stop-color="#050408"/></linearGradient>
-    <linearGradient id="f5" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34183f"/><stop offset=".5" stop-color="#120a1c"/><stop offset="1" stop-color="#040307"/></linearGradient>
+    <linearGradient id="f1" x1="1" y1="0" x2=".2" y2="1"><stop offset="0" stop-color="#4f2a8c"/><stop offset=".45" stop-color="#22134a"/><stop offset="1" stop-color="#07060d"/></linearGradient>
+    <linearGradient id="f2" x1="0" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#1d2768"/><stop offset=".5" stop-color="#10123a"/><stop offset="1" stop-color="#060509"/></linearGradient>
+    <linearGradient id="f3" x1="1" y1="0" x2="0" y2=".9"><stop offset="0" stop-color="#7a3048"/><stop offset=".4" stop-color="#331533"/><stop offset="1" stop-color="#07050b"/></linearGradient>
+    <linearGradient id="f4" x1="0" y1=".2" x2="1" y2="1"><stop offset="0" stop-color="#2b1f70"/><stop offset=".5" stop-color="#130e30"/><stop offset="1" stop-color="#050408"/></linearGradient>
+    <linearGradient id="f5" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a2660"/><stop offset=".5" stop-color="#1e1030"/><stop offset="1" stop-color="#040307"/></linearGradient>
     <linearGradient id="e1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8f7bff" stop-opacity="0"/><stop offset=".55" stop-color="#9a7cff" stop-opacity=".6"/><stop offset="1" stop-color="#d9a0ff" stop-opacity=".85"/></linearGradient>
     <linearGradient id="e2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6f8cff" stop-opacity=".7"/><stop offset=".6" stop-color="#6a6cff" stop-opacity=".28"/><stop offset="1" stop-color="#6a6cff" stop-opacity="0"/></linearGradient>
     <linearGradient id="e3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff9a7a" stop-opacity="0"/><stop offset=".6" stop-color="#e8829a" stop-opacity=".45"/><stop offset="1" stop-color="#ffb08a" stop-opacity=".9"/></linearGradient>

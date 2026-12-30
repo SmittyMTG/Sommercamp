@@ -3,11 +3,41 @@
 (() => {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
-  document.addEventListener("pointerdown", (e) => {
-    const el = e.target.closest?.(".primary,.secondary,.icon-button,.tiny,.pager-page,.pager-nav,.beneficiary-chip");
-    if (!el || el.disabled || calm.matches || !el.animate) return;
-    el.animate({ scale: [1, 0.96, 1.008, 1] }, { duration: 340, easing: "ease-out" });
-  }, { passive: true });
+  // iOS wendet :active nur an, wenn irgendwo ein Touch-Listener hängt.
+  document.addEventListener("touchstart", () => {}, { passive: true });
+
+  const spring = getComputedStyle(document.documentElement).getPropertyValue("--spring").trim();
+
+  // Karten steigen beim Wechsel der Ansicht nacheinander auf. Jede Karte einzeln,
+  // nicht die Ansicht als Ganzes: opacity auf einem Elternelement schaltet den
+  // Weichzeichner der Karten darin ab.
+  document.addEventListener("screenchange", () => {
+    if (calm.matches) return;
+    const seen = [...document.querySelectorAll(".screen.active :is(.home-hello,.home-section,.card,.list-card,.view-heading-row)")]
+      .filter((el) => el.offsetParent && el.getBoundingClientRect().top < innerHeight)
+      .slice(0, 12);
+    seen.forEach((el, i) => {
+      const timing = { duration: 620, delay: i * 32, fill: "backwards" };
+      let easing = spring;
+      try { new KeyframeEffect(null, null, { easing }); } catch { easing = "cubic-bezier(.22,1,.36,1)"; }
+      el.animate({ transform: ["translateY(26px) scale(.965)", "none"] }, { ...timing, easing });
+      el.animate({ opacity: [0, 1] }, { ...timing, duration: 260, easing: "ease-out" });
+    });
+  });
+
+  // Untere Leiste macht sich beim Runterscrollen klein und kommt beim Hochscrollen zurück.
+  const shell = document.querySelector(".app-shell");
+  const bar = document.querySelector(".tabbar");
+  if (shell && bar) {
+    let last = 0;
+    shell.addEventListener("scroll", () => {
+      const y = shell.scrollTop;
+      if (Math.abs(y - last) < 8) return;
+      bar.classList.toggle("small", y > last && y > 40);
+      last = y;
+    }, { passive: true });
+    document.addEventListener("screenchange", () => bar.classList.remove("small"));
+  }
 
   document.querySelectorAll(".filter-row").forEach((row) => {
     const tabs = [...row.querySelectorAll(".filter")];
@@ -19,7 +49,7 @@
     const copy = `<div class="lens-copy">${tabs.map(() => "<span></span>").join("")}</div>`;
     lens.innerHTML = `${copy}<div class="lens-rim cool">${copy}</div><div class="lens-rim warm">${copy}</div>`;
     const copies = [...lens.querySelectorAll(".lens-copy")];
-    copies.forEach((c) => [...c.children].forEach((s, i) => { s.textContent = tabs[i].textContent; }));
+    copies.forEach((c) => [...c.children].forEach((s, i) => { s.innerHTML = tabs[i].innerHTML; }));
     row.append(lens);
     row.classList.add("has-lens");
 

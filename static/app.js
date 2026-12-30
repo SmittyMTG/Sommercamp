@@ -55,10 +55,22 @@ function goToScreen(name, opts = {}) {
     const shell = document.querySelector(".app-shell");
     if (shell) shell.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
   }
-  saveUiState({ screen: name });
+  document.querySelectorAll("#mainNav .filter").forEach((b) => {
+    b.classList.toggle("active", b.dataset.screen === name);
+  });
+  // Nur für diese Sitzung gemerkt: ein Reload (z. B. nach einem Update) bleibt,
+  // wo man war — frisch geöffnet startet die App dagegen immer auf Home.
+  sessionStorage.setItem("screen", name);
+  announceScreen();
+  if (name === "home") loadHomeNews();
 }
 
-/* ---------- Zustand pro User merken: zuletzt offener Screen + Scrollposition,
+// glass.js blendet daraufhin die sichtbaren Karten gestaffelt ein.
+function announceScreen() {
+  document.dispatchEvent(new Event("screenchange"));
+}
+
+/* ---------- Zustand pro User merken: Scrollposition,
    aktive Filter/Sortierung bei den Kosten, … — liegt serverseitig
    (GET/PATCH /api/me/ui-state), damit es auch geräteübergreifend erhalten
    bleibt, "bis man es aktiv rausmacht". localStorage dient nur als
@@ -185,6 +197,7 @@ const modalTitle = document.getElementById("modalTitle");
 const modalEyebrow = document.getElementById("modalEyebrow");
 const modalBody = document.getElementById("modalBody");
 const modalSubmit = document.getElementById("modalSubmit");
+const modalCancel = document.getElementById("modalCancel");
 
 let modalSubmitHandler = null;
 
@@ -268,6 +281,7 @@ function openModal({ eyebrow, title, bodyHtml, onSubmit, submitLabel, danger }) 
   // Standardmäßig sichtbar — openEditExpenseModal blendet ihn für die reine
   // Ansehen-Ansicht (fremde Ausgabe) danach gezielt wieder aus.
   modalSubmit.classList.remove("hidden");
+  modalCancel.textContent = "Abbrechen";
 
   modal.showModal();
   const firstInput = modalBody.querySelector("input, textarea, select");
@@ -341,24 +355,6 @@ if (appShellEl) {
   });
 }
 
-// Letzten Screen + Scrollposition wiederherstellen — nur, wenn der Screen
-// tatsächlich existiert (z. B. nicht mehr für Nicht-Admins sichtbar, falls
-// sich das mal ändert). Verzögert gesetzt, weil die Kosten-Listen ihr DOM
-// erst nach dem eigenen (asynchronen) Laden aufbauen — sonst greift
-// scrollTop teilweise noch ins Leere.
-fetchUsersAndMe().then(async ({ me }) => {
-  if (!me) return;
-  const state = await ensureUiStateLoaded(me.username);
-  if (!state || !state.screen || !document.getElementById(`screen-${state.screen}`)) return;
-  goToScreen(state.screen, { preserveScroll: true });
-  if (typeof state.scroll === "number") {
-    setTimeout(() => {
-      if (appShellEl) appShellEl.scrollTop = state.scroll;
-    }, 150);
-  }
-});
-
-
 /* ---------- Profil (Passwort ändern, Profilbild) ---------- */
 
 function applyAvatarToButton(avatarPath, color) {
@@ -378,90 +374,139 @@ function applyAvatarToButton(avatarPath, color) {
   if (color) document.documentElement.style.setProperty("--me-color", color);
 }
 
+const PROFILE_ICONS = {
+  camera: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.600 7.500h2.900L9 5h6l1.500 2.500h2.900A1.600 1.600 0 0 1 21 9.100v8.800a1.600 1.600 0 0 1-1.600 1.600H4.600A1.600 1.600 0 0 1 3 17.900V9.100a1.600 1.600 0 0 1 1.600-1.600z"/><circle cx="12" cy="13" r="3.600"/></svg>`,
+  lock: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.500" y="10.500" width="15" height="10" rx="2.500"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3"/></svg>`,
+  chevron: `<svg class="ico fold-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.500 6.500 6.500L9 18.500"/></svg>`,
+};
+
 function profileModalBodyHtml(me) {
   return `
-    <div class="form-stack">
-      <div class="checkbox-group" data-live-save>
-        <div class="eyebrow">Profilbild</div>
-        <img id="profileAvatarPreviewImg" class="avatar-preview${me.avatar_path ? "" : " hidden"}" src="${me.avatar_path || ""}" alt="">
-        <input type="file" id="profileAvatarFileInput" accept="image/png,image/jpeg,image/webp">
-      </div>
-      <label>Aktuelles Passwort
-        <input type="password" id="profileCurrentPasswordInput" autocomplete="current-password">
-      </label>
-      <label>Neues Passwort (optional, min. 8 Zeichen)
-        <input type="password" id="profileNewPasswordInput" autocomplete="new-password">
-      </label>
-      <label>Neues Passwort bestätigen
-        <input type="password" id="profileNewPasswordConfirmInput" autocomplete="new-password">
-      </label>
-      <p class="error-text hidden profile-error"></p>
+    <div class="profile-head" data-live-save>
+      <button type="button" id="profilePhoto" class="profile-photo" aria-label="Foto ändern">
+        <img class="${me.avatar_path ? "" : "hidden"}" src="${escapeHtml(me.avatar_path || "")}" alt="">
+        <span class="${me.avatar_path ? "hidden" : ""}">${escapeHtml(me.username.slice(0, 1).toUpperCase())}</span>
+      </button>
+      <div class="profile-name">${escapeHtml(me.username)}</div>
+      <button type="button" id="profilePhotoButton" class="secondary glass-button">${PROFILE_ICONS.camera}<span>Foto ändern</span></button>
+      <input type="file" id="profileAvatarFileInput" class="hidden" accept="image/png,image/jpeg,image/webp">
     </div>
+    <div class="fold" id="passwordFold">
+      <button type="button" class="secondary glass-button fold-toggle" aria-expanded="false" aria-controls="passwordFields">${PROFILE_ICONS.lock}<span>Passwort ändern</span>${PROFILE_ICONS.chevron}</button>
+      <div class="fold-body" id="passwordFields" inert><div class="form-stack">
+        <label>Aktuelles Passwort
+          <input type="password" id="profileCurrentPasswordInput" autocomplete="current-password">
+        </label>
+        <label>Neues Passwort (mindestens 8 Zeichen)
+          <input type="password" id="profileNewPasswordInput" autocomplete="new-password">
+        </label>
+        <label>Neues Passwort wiederholen
+          <input type="password" id="profileNewPasswordConfirmInput" autocomplete="new-password">
+        </label>
+      </div></div>
+    </div>
+    <p class="profile-note hidden" role="status"></p>
   `;
+}
+
+// Quadratisch zuschneiden und verkleinern, bevor es zum Server geht: Handyfotos
+// liegen sonst schnell über dessen 3-MB-Grenze. Kann der Browser das Bild nicht
+// lesen, geht das Original raus und der Server entscheidet.
+async function shrinkAvatar(file) {
+  try {
+    const img = await createImageBitmap(file);
+    const side = Math.min(img.width, img.height);
+    const size = Math.min(side, 640);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    canvas.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+    return blob || file;
+  } catch (err) {
+    return file;
+  }
 }
 
 async function openProfileModal() {
   const { me } = await fetchUsersAndMe();
   if (!me) return;
 
+  const field = (id) => document.getElementById(id);
+  const note = (text, ok) => {
+    const el = modalBody.querySelector(".profile-note");
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle("hidden", !text);
+    el.classList.toggle("success", !!ok);
+    el.classList.toggle("danger", !ok);
+  };
+  const setFold = (open) => {
+    field("passwordFold").classList.toggle("open", open);
+    field("passwordFields").inert = !open;
+    modalBody.querySelector(".fold-toggle").setAttribute("aria-expanded", String(open));
+    // Speichern braucht es nur fürs Passwort, das Foto speichert sofort.
+    modalSubmit.classList.toggle("hidden", !open);
+    modalCancel.textContent = open ? "Abbrechen" : "Fertig";
+  };
+
   openModal({
-    eyebrow: "Profil",
-    title: me.username,
+    title: "Dein Profil",
     submitLabel: "Speichern",
     bodyHtml: profileModalBodyHtml(me),
     onSubmit: async () => {
-      const errEl = document.querySelector(".profile-error");
-      errEl.classList.add("hidden");
-
-      const fileInput = document.getElementById("profileAvatarFileInput");
-      const file = fileInput.files[0];
-      if (file) {
-        const formData = new FormData();
-        formData.append("file", file);
-        const res = await fetch("/api/me/avatar", { method: "POST", body: formData });
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
-          errEl.textContent = data.error || "Profilbild konnte nicht gespeichert werden.";
-          errEl.classList.remove("hidden");
-          return;
-        }
-        const data = await res.json();
-        cachedMe = null;
-        applyAvatarToButton(data.avatar_path);
+      if (!field("passwordFold").classList.contains("open")) return;
+      const inputs = ["profileCurrentPasswordInput", "profileNewPasswordInput", "profileNewPasswordConfirmInput"].map(field);
+      const [currentPassword, newPassword, newPasswordConfirm] = inputs.map((el) => el.value);
+      if (!currentPassword || !newPassword) return note("Bitte aktuelles und neues Passwort eingeben.");
+      if (newPassword !== newPasswordConfirm) return note("Die neuen Passwörter stimmen nicht überein.");
+      const res = await fetch("/api/me/password", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        return note(data.error || "Passwort konnte nicht geändert werden.");
       }
-
-      const currentPassword = document.getElementById("profileCurrentPasswordInput").value;
-      const newPassword = document.getElementById("profileNewPasswordInput").value;
-      const newPasswordConfirm = document.getElementById("profileNewPasswordConfirmInput").value;
-
-      if (currentPassword || newPassword || newPasswordConfirm) {
-        if (newPassword !== newPasswordConfirm) {
-          errEl.textContent = "Die neuen Passwörter stimmen nicht überein.";
-          errEl.classList.remove("hidden");
-          return;
-        }
-        if (!currentPassword || !newPassword) {
-          errEl.textContent = "Bitte aktuelles und neues Passwort eingeben.";
-          errEl.classList.remove("hidden");
-          return;
-        }
-        const res = await fetch("/api/me/password", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
-        });
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
-          errEl.textContent = data.error || "Passwort konnte nicht geändert werden.";
-          errEl.classList.remove("hidden");
-          return;
-        }
-      }
-
-      closeModal();
+      inputs.forEach((el) => { el.value = ""; });
+      setFold(false);
+      note("Passwort geändert.", true);
     },
   });
+  setFold(false);
 
+  modalBody.querySelector(".fold-toggle").addEventListener("click", () => {
+    note("");
+    setFold(!field("passwordFold").classList.contains("open"));
+  });
+
+  const fileInput = field("profileAvatarFileInput");
+  [field("profilePhoto"), field("profilePhotoButton")].forEach((b) => b.addEventListener("click", () => fileInput.click()));
+  fileInput.addEventListener("change", async () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    const photo = field("profilePhoto");
+    note("");
+    photo.classList.add("busy");
+    try {
+      const formData = new FormData();
+      formData.append("file", await shrinkAvatar(file), "profilbild");
+      const res = await fetch("/api/me/avatar", { method: "POST", body: formData });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Foto konnte nicht gespeichert werden.");
+      photo.querySelector("img").src = data.avatar_path;
+      photo.querySelector("img").classList.remove("hidden");
+      photo.querySelector("span").classList.add("hidden");
+      applyAvatarToButton(data.avatar_path);
+      await fetchUsersAndMe();
+      note("Foto gespeichert.", true);
+    } catch (err) {
+      note(err instanceof TypeError ? "Keine Verbindung. Foto wurde nicht gespeichert." : err.message);
+    } finally {
+      photo.classList.remove("busy");
+      fileInput.value = "";
+    }
+  });
 }
 
 const profileButton = document.getElementById("profileButton");
@@ -1361,7 +1406,8 @@ function switchCostsView(view, opts = {}) {
     });
   }
   if (view === "open") loadOpenSettlements();
-  if (view === "log") loadExpenseLog();
+  if (view === "log") loadExpenseLog().then(announceScreen);
+  else announceScreen();
   if (!opts.skipSave) saveUiState({ costsView: view });
 }
 
@@ -1777,6 +1823,7 @@ async function loadOpenSettlements() {
     const signature = JSON.stringify(settlements);
     if (signature === lastOpenSettlementsSignature) return;
     lastOpenSettlementsSignature = signature;
+    renderHomeMoney(settlements, me);
 
     renderMoneyFlowDiagram(settlements);
 
@@ -2226,6 +2273,71 @@ async function checkAppVersion() {
   } catch (err) {
     // Netzwerkhänger ignorieren, nächster Tick versucht es erneut
   }
+}
+
+/* ---------- Home ---------- */
+// Dieselben verrechneten Zahlungen wie unter "Offen" — so passen "bekommst",
+// "schuldest" und Saldo immer zu dem, was dort steht.
+function renderHomeMoney(settlements, me) {
+  if (!me) return;
+  const sum = (key) => settlements.filter((s) => s[key] === me.id).reduce((t, s) => t + s.amount, 0);
+  const get = sum("to_id");
+  const owe = sum("from_id");
+  const net = get - owe;
+  const set = (id, text, tone) => {
+    const el = document.getElementById(id);
+    el.textContent = text;
+    el.classList.toggle("success", tone === "success");
+    el.classList.toggle("danger", tone === "danger");
+  };
+  const plus = (v) => `${v > 0.005 ? "+" : ""}${formatEuro(v)}`;
+  const tone = net > 0.005 ? "success" : net < -0.005 ? "danger" : "";
+  set("homeBalance", plus(Math.abs(net) < 0.005 ? 0 : net), tone);
+  set("homeGet", plus(get), get > 0.005 ? "success" : "");
+  set("homeOwe", formatEuro(owe), owe > 0.005 ? "danger" : "");
+  const count = settlements.filter((s) => s.from_id === me.id).length;
+  set("homeTodo", count === 0 ? "alles erledigt" : count === 1 ? "1 Zahlung offen" : `${count} Zahlungen offen`);
+}
+
+async function loadHomeNews() {
+  try {
+    const res = await fetch("/api/activity");
+    if (!res.ok) return;
+    const entries = await res.json();
+    document.getElementById("homeNews").classList.toggle("hidden", entries.length === 0);
+    document.getElementById("homeNewsList").replaceChildren(...entries.map(renderExpenseLogItem));
+  } catch (err) {
+    // Netzaussetzer: vorhandene Einträge stehen lassen.
+  }
+}
+
+fetchUsersAndMe().then(({ me }) => {
+  if (!me) return;
+  document.getElementById("homeGreeting").textContent = `Hallo, ${me.username}!`;
+  document.getElementById("moreUsers").classList.toggle("hidden", !isAdminRole(me.role));
+});
+document.getElementById("homeDate").textContent = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+document.getElementById("homeAddExpense").addEventListener("click", openAddExpenseModal);
+document.getElementById("moreProfile").addEventListener("click", openProfileModal);
+document.getElementById("moreUsers").addEventListener("click", openAdminUsersModal);
+document.querySelectorAll("#mainNav .filter").forEach((b) => {
+  b.addEventListener("click", () => goToScreen(b.dataset.screen));
+});
+document.querySelectorAll("[data-goto]").forEach((el) => {
+  el.addEventListener("click", () => {
+    if (el.dataset.gotoView) switchCostsView(el.dataset.gotoView);
+    goToScreen(el.dataset.goto);
+  });
+});
+
+const savedScreen = sessionStorage.getItem("screen");
+goToScreen(document.getElementById(`screen-${savedScreen}`) ? savedScreen : "home");
+if (savedScreen) {
+  // Verzögert, weil die Listen ihr DOM erst nach dem Laden aufbauen.
+  fetchUsersAndMe().then(async ({ me }) => {
+    const state = me && (await ensureUiStateLoaded(me.username));
+    if (typeof state?.scroll === "number") setTimeout(() => { appShellEl.scrollTop = state.scroll; }, 150);
+  });
 }
 
 /* ---------- Kosten: zuletzt gewählte Unteransicht + Filter wiederherstellen

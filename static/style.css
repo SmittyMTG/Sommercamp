@@ -8,17 +8,22 @@
   --field:rgba(0,0,0,.34);--veil:rgba(4,3,8,.55);
   --text:#f7f7f8;--muted:#aeabba;--yellow:#ffd400;--yellow2:#ffea70;
   --green:#4bd58d;--red:#ff7a7a;--blue:#72a7ff;--shadow:0 18px 50px rgba(0,0,0,.5);
-  --frost:blur(16px) saturate(150%);
+  --frost:blur(7px) saturate(165%) brightness(1.08);
   /* Tönung plus schwache Lichtreflexe in zwei Ecken, wie bei dickem Glas */
-  --glass:radial-gradient(120% 90% at 0 0,rgba(255,255,255,.1),transparent 38%),radial-gradient(90% 90% at 100% 100%,rgba(255,255,255,.06),transparent 40%),rgba(17,15,26,.5);
+  --glass:radial-gradient(120% 90% at 0 0,rgba(255,255,255,.1),transparent 38%),radial-gradient(90% 90% at 100% 100%,rgba(255,255,255,.07),transparent 40%),rgba(28,24,48,.2);
+  /* Heller Lichtsaum, der an zwei Ecken aufglüht (siehe ::after unten) */
+  --rim:linear-gradient(135deg,rgba(255,255,255,.8),rgba(190,175,255,.24) 18%,rgba(190,175,255,.14) 72%,rgba(255,200,180,.62));
   --glass-edge:inset 0 1px .5px -.25px rgba(255,255,255,.34),inset 0 -1px .5px -.25px rgba(255,255,255,.16);
   /* Kategorial-Palette fürs Geldfluss-Diagramm (eigene, gegen --surface
      validierte Töne — bewusst getrennt von --blue/--green/--red oben, die
      schon anderweitig belegt sind). Feste Reihenfolge pro Person, nie nach Rang. */
   --flow-1:#3987e5;--flow-2:#d95926;--flow-3:#199e70;--flow-4:#c98500;
   --flow-5:#d55181;--flow-6:#008300;--flow-7:#9085e9;--flow-8:#e66767;
+  /* Gedämpfte Feder wie in iOS: schnell los, minimal drüber, weich aus */
+  --spring:cubic-bezier(.3,1.25,.5,1);
   color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
 }
+@supports (transition-timing-function:linear(0,1)){:root{--spring:linear(0,.039,.133,.256,.388,.518,.635,.737,.821,.888,.939,.976,1.002,1.018,1.027,1.031,1.031,1.029,1.026,1.022,1.018,1.014,1.01,1.007,1)}}
 *{box-sizing:border-box}
 html,body{height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none}
 /* body durchsichtig: sonst verdeckt er den Hintergrund (.backdrop, z-index:-1) */
@@ -35,7 +40,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.hidden{display:
    Element (z. B. ein einzelner nicht umbrechbarer Text) hätte sonst sofort
    horizontales Scrollen der ganzen Seite zur Folge, je nach Handybreite.
    Diese Zeile ist die feste Grenze, die die Breite nie überschreiten darf. */
-.app-shell{position:relative;max-width:760px;margin:auto;padding:18px 16px 110px;height:100%;overflow-y:scroll;overflow-x:hidden;scrollbar-gutter:stable;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
+.app-shell{position:relative;max-width:760px;margin:auto;padding:calc(18px + env(safe-area-inset-top)) 16px calc(170px + env(safe-area-inset-bottom));height:100%;overflow-y:scroll;overflow-x:hidden;scrollbar-gutter:stable;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
 .app-shell::-webkit-scrollbar{width:8px}
 .app-shell::-webkit-scrollbar-track{background:transparent}
 .app-shell::-webkit-scrollbar-thumb{background:var(--line);border-radius:999px}
@@ -43,7 +48,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.hidden{display:
 /* Kein eigenes Zeilenlayout mehr (kostet Platz) — schwebt stattdessen auf
    gleicher Höhe wie die erste Überschrift jedes Screens, scrollt mit dem
    Inhalt mit (App-Shell ist der Scroll-Container). */
-.topbar{position:absolute;top:18px;right:16px;z-index:15;display:flex;justify-content:flex-end;align-items:center}
+.topbar{position:absolute;top:calc(14px + env(safe-area-inset-top));right:16px;z-index:15;display:flex;justify-content:flex-end;align-items:center}
 .topbar-actions{display:flex;gap:8px;align-items:center}
 /* Beide Buttons gleich groß und kompakt, damit sie auf Höhe des Überschrift-
    Texts liegen (siehe .topbar-Kommentar unten) statt größer als die
@@ -51,10 +56,9 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.hidden{display:
    .icon-button-Regel weiter unten per Spezifität; die Maße stehen zusätzlich
    nochmal explizit in .avatar-button, damit beide Buttons exakt gleich groß
    bleiben, unabhängig von der Cascade-Reihenfolge. */
-.topbar-actions .icon-button{width:32px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;font-size:14px;border-radius:999px}
-.icon-button.avatar-button{border-radius:999px;width:32px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:14px;box-sizing:border-box;border:2px solid var(--me-color,var(--line))}
+.topbar-actions .icon-button{width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;font-size:14px;border-radius:999px}
+.icon-button.avatar-button{border-radius:999px;width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:18px;box-sizing:border-box;border:2px solid var(--me-color,var(--line))}
 .avatar-img{width:100%;height:100%;object-fit:cover;border-radius:999px}
-.avatar-preview{width:64px;height:64px;border-radius:999px;object-fit:cover;background:var(--surface2);display:block}
 .card{background:var(--glass);-webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost);border:1px solid var(--line);border-radius:28px;padding:20px;box-shadow:var(--glass-edge),0 6px 14px rgba(0,0,0,.3)}
 .eyebrow{text-transform:uppercase;letter-spacing:.14em;color:var(--muted);font-size:11px;font-weight:850}
 .muted{color:var(--muted);font-size:13px}
@@ -68,7 +72,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.hidden{display:
 /* Schwebender "+"-Button unten rechts (leichter mit dem Daumen erreichbar) —
    eigene Nutzerfarbe statt festem Gelb, mit .primary.fab-button für höhere
    Spezifität als die .primary-Regel oben. */
-.primary.fab-button{position:fixed;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:21;padding:14px 19px}
+.primary.fab-button{position:fixed;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:21;padding:14px 19px}
 .danger{color:var(--red)}.secondary.danger{border-color:var(--red)}.success{color:var(--green)}
 /* min-width:0 hier ist der eigentliche Fix für zu breite Kacheln bei langem
    Inhalt (z. B. viele Beteiligte in der Ausgaben-Aufteilung): .list-card ist
@@ -77,7 +81,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.hidden{display:
    Inneren (die nowrap-Zeilen), egal was min-width:0 weiter innen an
    .list-card-text schon sagt. Muss also auf JEDER verschachtelten Ebene
    gesetzt sein, nicht nur an der Stelle, die den Text abschneidet. */
-.list-card{display:flex;justify-content:space-between;gap:12px;align-items:center;min-width:0;padding:14px 12px 14px 15px;background:var(--glass);-webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost);border:1px solid var(--line);border-radius:22px;min-height:56px;box-shadow:var(--glass-edge),0 6px 14px rgba(0,0,0,.22);transition:background .15s,opacity .15s}
+.list-card{display:flex;justify-content:space-between;gap:12px;align-items:center;min-width:0;padding:14px 12px 14px 15px;background:var(--glass);-webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost);border:1px solid var(--line);border-radius:22px;min-height:56px;box-shadow:var(--glass-edge),0 6px 14px rgba(0,0,0,.22);transition:background .15s,opacity .15s,scale .5s var(--spring)}
 /* Ausgaben-Kacheln: Profilbild des Zahlers dezent transparent im Hintergrund
    statt nur der farbigen Randlinie (siehe --avatar-url in app.js). ::before
    liegt HINTER dem Kartentext (die direkten Kinder bekommen z-index:1);
@@ -200,7 +204,7 @@ input,select,textarea{width:100%;border:1px solid var(--line);background:var(--f
 .payer-dropdown-option:active{background:var(--surface)}
 .payer-dropdown-option.selected{background:var(--surface)}
 dialog{border:none;padding:0;background:transparent;overflow:visible;width:min(620px,calc(100% - 24px));color:var(--text)}dialog::backdrop{background:var(--veil)}
-.modal-card{background:var(--glass),rgba(14,12,21,.45);-webkit-backdrop-filter:blur(26px) saturate(150%);backdrop-filter:blur(26px) saturate(150%);box-shadow:var(--glass-edge),var(--shadow);border:1px solid var(--line);border-radius:30px;padding:18px;max-height:88vh;overflow:auto}.modal-header,.modal-actions{display:flex;justify-content:space-between;gap:10px;align-items:center}.modal-header h2{margin:3px 0 0}.modal-actions{margin-top:16px}.modal-actions button{flex:1}
+.modal-card{background:var(--glass),rgba(16,13,28,.38);-webkit-backdrop-filter:blur(20px) saturate(165%);backdrop-filter:blur(20px) saturate(165%);box-shadow:var(--glass-edge),var(--shadow);border:1px solid var(--line);border-radius:30px;padding:18px;max-height:88vh;overflow:auto}.modal-header,.modal-actions{display:flex;justify-content:space-between;gap:10px;align-items:center}.modal-header h2{margin:3px 0 0}.modal-actions{margin-top:16px}.modal-actions button{flex:1}
 .delete-dialog .modal-card{border-left:4px solid var(--red)}.delete-dialog .warning-text{color:var(--red);margin:12px 0;font-weight:700}
 
 /* Offene Zahlungen: animierter Rechenweg */
@@ -287,12 +291,88 @@ dialog{border:none;padding:0;background:transparent;overflow:visible;width:min(6
 .lens-rim{position:absolute;inset:0;opacity:var(--g);mix-blend-mode:screen;-webkit-mask-image:radial-gradient(closest-side,transparent 74%,#000 90%);mask-image:radial-gradient(closest-side,transparent 74%,#000 90%)}
 .lens-rim.cool .lens-copy{color:#38b6ff}.lens-rim.warm .lens-copy{color:#ff6a3c}
 
-dialog[open] .modal-card{animation:sheet-in .32s cubic-bezier(.2,.9,.25,1)}
-dialog[open]::backdrop{animation:fade-in .2s ease-out}
-/* Kein opacity: das würde den Weichzeichner dahinter während der
-   Animation abschalten. */
-@keyframes sheet-in{from{transform:translateY(18px) scale(.965)}}
+/* Lichtsaum als eigener Ring über der Karte. Ohne Masken-Unterstützung bleibt
+   einfach der normale Rand. */
+@supports ((-webkit-mask-composite:xor) or (mask-composite:exclude)){
+  .card,.list-card{position:relative;border-color:transparent}
+  .card::after,.list-card::after,.filter-row.has-lens::before{content:"";position:absolute;inset:-1px;z-index:2;border-radius:inherit;padding:1.2px;background:var(--rim);pointer-events:none;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+  .filter-row.has-lens{border-color:transparent}
+}
+
+/* Untere Navigation: gleiche Kapsel und Linse wie oben, nur schwebend */
+.ico{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.filter-row.tabbar{position:fixed;z-index:22;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));width:min(calc(100% - 32px),420px);margin:0 auto;transform-origin:50% 100%;transition:transform .55s var(--spring)}
+.filter-row.tabbar .filter{flex:1 1 0;padding:9px 6px 8px;border-radius:999px}
+.tabbar .filter,.tabbar .lens-copy span{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;font-weight:700}
+.tabbar .lens-copy span span{display:inline}
+.tabbar .ico{width:25px;height:25px}
+.filter-row.tabbar.small{transform:scale(.86)}
+
+/* Nachgeben beim Drücken: sofort rein, federnd zurück */
+.primary,.secondary,.icon-button,.tiny,.clickable,.pager-page,.pager-nav,.beneficiary-chip,.payer-dropdown-trigger{transition:scale .5s var(--spring),background .15s,border-color .15s,color .15s,opacity .15s;-webkit-tap-highlight-color:transparent}
+.clickable{cursor:pointer}
+.primary:active,.secondary:active,.icon-button:active,.tiny:active,.pager-page:active,.beneficiary-chip:active{scale:.94;transition-duration:.12s}
+.clickable:active{scale:.97;transition-duration:.12s}
+
+/* Fenster federn von unten herein und gleiten beim Schließen wieder raus.
+   Browser ohne allow-discrete schließen einfach sofort. Kein opacity auf der
+   Karte: das würde den Weichzeichner dahinter abschalten. */
+dialog{transition:overlay .3s allow-discrete,display .3s allow-discrete}
+dialog::backdrop{opacity:0;transition:opacity .3s,overlay .3s allow-discrete,display .3s allow-discrete}
+dialog[open]::backdrop{opacity:1;animation:fade-in .3s ease-out}
+.modal-card{translate:0 100vh;transition:translate .3s cubic-bezier(.4,0,.8,.4)}
+dialog[open] .modal-card{translate:0 0;animation:sheet-in .62s var(--spring)}
+@keyframes sheet-in{from{translate:0 70vh;scale:.94}}
 @keyframes fade-in{from{opacity:0}}
+
+/* ============ Home ============ */
+.home-hello{margin:2px 0 18px;padding-right:100px}
+.home-brand{display:inline-block;position:relative;font-size:12.5px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;padding-bottom:9px}
+.home-brand::after{content:"";position:absolute;left:1px;bottom:0;width:46px;height:3px;border-radius:9px;background:var(--me-color,var(--yellow));rotate:-2deg}
+.home-hello h1{margin:9px 0 2px;font-size:32px;line-height:1.12;letter-spacing:-.02em;overflow-wrap:anywhere}
+.home-hello p{margin:0;font-size:15px}
+.home-card{display:block;padding:16px;margin-bottom:14px}
+.home-card-title{display:flex;align-items:center;gap:10px;margin:0;font-size:18px}
+.home-card-title .ico,.home-tile .ico{width:25px;height:25px;color:var(--me-color,var(--yellow))}
+.home-event-img{display:block;width:100%;height:auto;aspect-ratio:734/230;object-fit:cover;border-radius:18px;margin:13px 0 12px}
+.home-event-name{margin:0;font-size:22px;letter-spacing:-.01em}
+.home-event-date{display:flex;align-items:center;gap:8px;margin:5px 0 0;color:var(--muted);font-size:14.5px}
+.home-event-date .ico{width:18px;height:18px}
+.home-money-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:4px 12px;margin-bottom:13px}
+.home-money-head p{margin:6px 0 0;font-size:14px}
+.home-balance{margin-left:auto;font-size:27px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.home-row{display:flex;align-items:center;gap:12px;padding:10px 13px;margin-top:7px;border-radius:15px;background:rgba(255,255,255,.055);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);font-size:15px;font-weight:600}
+.home-row .ico{width:20px;height:20px}.home-row b{margin-left:auto;font-variant-numeric:tabular-nums}
+.home-more{display:inline-flex;align-items:center;gap:7px;background:none;border:none;padding:12px 2px 0;color:var(--me-color,var(--yellow));font-weight:800;font-size:14.5px}
+.home-more .ico{width:18px;height:18px}
+.home-section{margin:22px 2px 10px;font-size:19px}
+.home-tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.home-tile{display:flex;align-items:center;gap:12px;padding:16px 14px;border-radius:24px;color:var(--text);text-align:left;font-weight:700;font-size:14.5px;line-height:1.25;min-width:0}
+.home-tile small{display:block;color:var(--muted);font-weight:500;font-size:12.5px;margin-top:2px}
+.menu-row{width:100%;justify-content:flex-start;gap:14px;padding:16px 17px;color:var(--text);text-align:left;font-weight:700;text-decoration:none}
+.menu-row span{flex:1}.menu-row>.ico:first-child{color:var(--me-color,var(--yellow))}.menu-row>.ico:last-child:not(:first-child){width:18px;height:18px;color:var(--muted)}
+
+#screen-more .section-heading{margin-bottom:26px}
+
+/* ============ Profil ============ */
+.glass-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:12px 18px;font-weight:700;background:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.05))}
+.glass-button .ico{width:20px;height:20px}
+.profile-head{display:grid;justify-items:center;gap:12px;padding:10px 0 6px}
+.profile-photo{position:relative;width:148px;height:148px;padding:5px;border:none;border-radius:50%;background:linear-gradient(145deg,rgba(255,255,255,.55),rgba(255,255,255,.08) 38%,rgba(255,255,255,.05) 62%,rgba(255,255,255,.34));box-shadow:0 14px 34px rgba(0,0,0,.4),0 0 0 2px var(--me-color,var(--yellow));transition:scale .5s var(--spring);-webkit-tap-highlight-color:transparent}
+.profile-photo:active{scale:.95;transition-duration:.12s}
+.profile-photo img,.profile-photo span{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;object-fit:cover}
+.profile-photo span{background:rgba(10,8,18,.6);color:var(--me-color,var(--yellow));font-size:58px;font-weight:700}
+.profile-photo.busy img,.profile-photo.busy span{opacity:.45}
+.profile-name{font-size:24px;font-weight:800;letter-spacing:-.01em}
+.fold{border-radius:24px}
+.fold-toggle{width:100%;justify-content:flex-start;padding:15px 17px}
+.fold-toggle span{flex:1;text-align:left}
+.fold-chevron{color:var(--muted);transition:rotate .45s var(--spring)}.fold.open .fold-chevron{rotate:90deg}
+.fold-body{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .4s cubic-bezier(.22,1,.36,1),opacity .25s}
+.fold.open .fold-body{grid-template-rows:1fr;opacity:1}
+.fold-body>.form-stack{min-height:0;overflow:hidden;padding:0 2px}
+.fold-body>.form-stack::before{content:"";height:2px}
+.profile-note{margin:0;text-align:center;font-size:14px;font-weight:700}
 
 /* Login (nutzt Bootstrap über base.html) */
 .login-card{max-width:400px;margin:12vh auto 0;padding:26px 24px}
@@ -302,4 +382,4 @@ dialog[open]::backdrop{animation:fade-in .2s ease-out}
 .login-card .form-control:focus{border-color:var(--yellow);box-shadow:none}
 .login-card .primary{width:100%;margin-top:6px}
 
-@media (prefers-reduced-motion:reduce){dialog[open] .modal-card,dialog[open]::backdrop{animation:none}}
+@media (prefers-reduced-motion:reduce){dialog[open] .modal-card,dialog[open]::backdrop{animation:none}*,*::before,*::after,::backdrop{transition-duration:.01s!important}}
