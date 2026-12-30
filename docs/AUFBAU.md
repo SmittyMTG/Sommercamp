@@ -26,7 +26,8 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
 - **Meldungen:** `push.notify(db, user_ids, art, titel, text, ansicht, tag)` ist der einzige Einstieg.
   Arten: `money`, `event`, `poll`, `reminder`. Wer etwas selbst auslöst, bekommt keine Meldung.
   Installieren und Meldungen einschalten bietet die App nur am Handy an (`isMobile` in `app.js`).
-- **Terminbilder:** `pictures.wake` läuft nach jeder Änderung an Terminen und alle fünf Minuten. Das Modell liefert
+- **Terminbilder:** `pictures.wake` läuft nach jeder Änderung an Terminen und alle fünf Minuten und versorgt alle
+  kommenden Termine ohne Bild, auch ältere Einträge. Das Modell liefert
   SVG, `drawing.clean` lässt davon nur bekannte Formen übrig. Heikle Themen, Fehler und Ausfälle ergeben das
   Standardbild. Ohne `OLLAMA_URL` ist alles aus.
 - **IBAN:** Freiwillig im Profil, mit Kontoinhaber. Alle Angemeldeten sehen sie unter Offen, ändern kann jeder nur

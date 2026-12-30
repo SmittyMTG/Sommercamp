@@ -15,7 +15,6 @@ from database import Base, SessionLocal
 log = logging.getLogger("uvicorn.error")
 FOLDER = Path(__file__).resolve().parent / "static" / "uploads" / "events"
 MAX_TRIES = 3
-AHEAD = 10  # so viele kommende Termine bekommen ein Bild
 
 
 class EventPicture(Base):
@@ -58,7 +57,7 @@ def refresh(db: Session) -> None:
     db.commit()
 
     today = now_berlin().replace(hour=0, minute=0, second=0, microsecond=0)
-    upcoming = [e.id for e in db.query(Event.id).filter(Event.end >= today).order_by(Event.start, Event.id).limit(AHEAD)]
+    upcoming = [e.id for e in db.query(Event.id).filter(Event.end >= today).order_by(Event.start, Event.id)]
     for event_id in upcoming:
         event = db.get(Event, event_id)
         if not event:

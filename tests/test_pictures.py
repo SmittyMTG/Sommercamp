@@ -118,3 +118,12 @@ def test_ohne_adresse_passiert_nichts(login, model):
     assert not drawing.URL
     new(login("Tom"))
     assert not model["asked"] and not pictures._waiting.is_set()
+
+
+def test_alle_kommenden_ohne_bild_bekommen_eins(login, model):
+    """Auch Termine, die es vor dieser Funktion schon gab. Vergangene nicht."""
+    tom = login("Tom")
+    coming = [new(tom, start=f"2099-07-{day}T18:00")[0] for day in range(10, 25)]
+    past, _ = new(tom, start="2020-07-10T18:00")
+    refresh()
+    assert all(picture(tom, i) for i in coming) and picture(tom, past) is None
