@@ -267,18 +267,20 @@ dialog{border:none;padding:0;background:transparent;overflow:visible;width:min(6
 /* Deutlich schmalerer Seiten-Rand als der geerbte .card-Standard (20px) —
    das Diagramm soll möglichst viel der verfügbaren Breite nutzen, nicht an
    den Seiten von ungenutzter Fläche eingerahmt werden. */
-.money-flow-card{margin-bottom:16px;padding:18px 14px}
-.money-flow-diagram{--tile:clamp(76px,28%,112px);position:relative;font-family:Outfit,Figtree,sans-serif}
-.money-flow-diagram canvas{position:absolute;left:var(--tile);top:0;width:calc(100% - 2*var(--tile));height:100%;opacity:0}
-.flow-tile{position:absolute;width:var(--tile);padding:0 11px;border-radius:19px;display:flex;flex-direction:column;justify-content:center;gap:2px;color:#fff;
-  background:radial-gradient(110% 60px at 12% -6px,rgba(255,255,255,.3),transparent 72%),radial-gradient(130% 64px at 60% calc(100% + 14px),color-mix(in srgb,var(--hue) 90%,transparent),transparent 78%),linear-gradient(rgba(255,255,255,.05),rgba(255,255,255,.05)),color-mix(in srgb,var(--hue) 13%,transparent);
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hue) 60%,transparent),inset 0 1.6px .8px rgba(255,255,255,.7),inset 0 -1.2px .8px color-mix(in srgb,var(--hue) 80%,#fff),inset 0 0 20px color-mix(in srgb,var(--hue) 40%,transparent),0 6px 18px rgba(0,0,0,.25)}
-.flow-tile.left{left:0}.flow-tile.right{right:0}
-.flow-tile b{font-size:15px;font-weight:700;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.flow-tile span:not(.poll-face){font-size:13.5px;font-weight:500;color:rgba(255,255,255,.85);font-variant-numeric:tabular-nums;white-space:nowrap}
-.flow-tile>:is(.name-avatar,.poll-face){margin-bottom:3px}
-.flow-label{position:absolute;left:calc(var(--tile) + 8px);translate:0 -50%;font-size:12px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px rgba(0,0,0,.75),0 0 8px rgba(0,0,0,.4);pointer-events:none}
-@media (max-width:350px){.flow-tile{padding:0 8px}.flow-tile b{font-size:14px}.flow-tile span:not(.poll-face){font-size:12.5px}.flow-label{font-size:11px;left:calc(var(--tile) + 5px)}}
+.money-flow-card{margin-bottom:16px;padding:22px 12px}
+.money-flow-diagram{--side:84px;position:relative;font-family:Outfit,Figtree,sans-serif}
+.money-flow-diagram canvas{position:absolute;left:calc(var(--side) + 8px);top:0;width:calc(100% - 2*var(--side) - 16px);height:100%;opacity:0}
+.flow-person{position:absolute;width:var(--side);display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff}
+.flow-person.left{left:0}.flow-person.right{right:0}
+.flow-face{border-radius:50%;padding:3px;margin-bottom:5px;box-shadow:0 0 0 2.5px var(--hue),0 6px 18px rgba(0,0,0,.35)}
+.flow-face{position:relative}.flow-face>:not(.flow-glow){display:grid;border-radius:50%;box-shadow:none}
+.flow-glow{position:absolute;inset:-2px;border-radius:50%;opacity:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--hue) 60%,#fff),0 0 22px 5px var(--hue)}
+.flow-person b{max-width:100%;font-size:14.5px;font-weight:700;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flow-person>span{font-size:13px;font-weight:500;line-height:1.25;color:rgba(255,255,255,.72);font-variant-numeric:tabular-nums;white-space:nowrap}
+.flow-bar{position:absolute;width:5px;border-radius:9px;background:linear-gradient(90deg,color-mix(in srgb,var(--hue) 70%,#fff),var(--hue));box-shadow:0 0 12px color-mix(in srgb,var(--hue) 45%,transparent)}
+.flow-bar.left{left:var(--side)}.flow-bar.right{right:var(--side)}
+.flow-label{position:absolute;left:calc(var(--side) + 16px);translate:0 -50%;padding:2px 8px;border-radius:99px;background:rgba(12,9,30,.62);font-size:12px;font-weight:600;line-height:1.3;color:#fff;font-variant-numeric:tabular-nums;pointer-events:none}
+@media (max-width:350px){.money-flow-diagram{--side:70px}.flow-person b{font-size:13.5px}.flow-person>span{font-size:12px}.flow-label{font-size:11px;padding:2px 6px}}
 .money-flow-rim{stroke:rgba(255,255,255,.75);stroke-width:.9}.money-flow-rim.low{stroke:rgba(255,255,255,.32)}
 .money-flow-blue{stroke:#4fd8ff;stroke-width:1.6;stroke-opacity:.55;translate:0 1.4px}
 .money-flow-red{stroke:#ff6a4f;stroke-width:1.6;stroke-opacity:.5;translate:0 -1.3px}
@@ -532,6 +534,12 @@ label.stepper{display:flex;color:var(--text)}label.stepper .switch{margin:0}
 
 input.user-color-input{width:38px;height:38px;padding:0;border-radius:99px;overflow:hidden;cursor:pointer;-webkit-appearance:none;appearance:none}
 .user-color-input::-webkit-color-swatch-wrapper{padding:0}.user-color-input::-webkit-color-swatch{border:0;border-radius:99px;box-shadow:inset 0 1.4px .7px rgba(255,255,255,.6),inset 0 0 0 1px rgba(255,255,255,.25)}
+
+/* Claude verbinden */
+.assistant-card{padding:18px;margin-bottom:14px}.assistant-card ol{margin:0 0 16px;padding-left:22px;display:grid;gap:9px;font-size:16px;font-weight:500}.assistant-card li::marker{color:var(--me-color,var(--yellow));font-weight:800}
+.copy-row{display:flex;gap:9px}.copy-row input{min-width:0;font-size:16px}.copy-row .primary{flex:none;padding:0 18px}
+#assistantList small{display:block;font-weight:500;font-size:13px;color:var(--muted)}#assistantList .compact{margin-left:auto}
+.login-card .secondary{width:100%;margin-top:10px}
 
 /* ---------- Großer Bildschirm ----------
    Bewusst derselbe Look wie am Handy: eine Spalte im Hochformat. Gescrollt wird

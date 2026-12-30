@@ -1,8 +1,8 @@
-/* Wer zahlt wem: links die Zahlenden, rechts die Empfänger als Glaskacheln, dazwischen
-   Stränge aus flüssigem Glas, so dick wie der Betrag. Die Stränge werden einmal Pixel für
-   Pixel beleuchtet und gespeichert, danach wandern nur noch Lichter darüber. */
+/* Wer zahlt wem: links die Zahlenden, rechts die Empfänger mit Bild, Name und Betrag,
+   dazwischen ruhige Farbbänder, so dick wie der Betrag. Die Bänder werden einmal
+   gerechnet und gespeichert, danach wandert nur noch ein sanftes Licht darüber. */
 (() => {
-  const TILE_H = 54, TILE_GAP = 12, STRAND_GAP = 7, INSET = 13, SCALE_TO = 150, PHOTO_FROM = 88;
+  const TEXT_H = 40, NODE_GAP = 16, STRAND_GAP = 5, THICKEST = 118;
   const still = matchMedia("(prefers-reduced-motion:reduce)");
   const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
   const smooth = (t) => t * t * (3 - 2 * t);
@@ -31,7 +31,7 @@
   }
 
   /* ---- Anordnung ---- */
-  function arrange(settlements) {
+  function arrange(settlements, narrow) {
     const side = (id, name) => {
       const found = new Map();
       settlements.forEach((s) => {
@@ -53,44 +53,43 @@
     left.sort((a, b) => a.pull - b.pull || b.total - a.total || a.id - b.id);
     row = new Map(left.map((n, i) => [n.id, i]));
     // Bei wenigen Zahlungen schmaler, sonst füllt eine einzelne kleine Schuld alles aus
-    const thick = Math.min(SCALE_TO, 48 * settlements.length);
+    const thick = Math.min(THICKEST, 44 * settlements.length);
+    const face = Math.max(left.length, right.length) > 5 ? 48 : narrow ? 52 : 60;
     const all = settlements.reduce((sum, s) => sum + s.amount, 0) || 1;
-    const strands = new Map(settlements.map((s) => [s, { s, h: Math.max(5, (s.amount / all) * thick) }]));
+    const strands = new Map(settlements.map((s) => [s, { s, h: Math.max(4, (s.amount / all) * thick) }]));
     const stack = (nodes, order, key, roomy) => {
       let y = 0;
       nodes.forEach((n) => {
         n.links.sort((a, b) => order(a) - order(b));
-        // Mehrere Beträge auf einer Kachel brauchen Platz für ihre Beschriftung
-        const slot = (s) => (roomy && n.links.length > 1 ? Math.max(18, strands.get(s).h) : strands.get(s).h);
+        // Wer mehrere Leute bezahlt, bekommt jeden Betrag einzeln angeschrieben
+        const slot = (s) => (roomy && n.links.length > 1 ? Math.max(24, strands.get(s).h) : strands.get(s).h);
         const inner = n.links.reduce((sum, s) => sum + slot(s), 0) + STRAND_GAP * (n.links.length - 1);
-        n.h = Math.max(TILE_H, inner + 2 * INSET);
-        n.y = y;
-        let at = y + (n.h - inner) / 2;
+        // Das Band dockt auf Höhe des Bildes an, der Text hängt darunter
+        const middle = y + Math.max(face / 2 + 4, inner / 2);
+        n.h = middle - y + Math.max(face / 2 + TEXT_H, inner / 2);
+        n.middle = middle;
+        n.bar = Math.max(16, inner);
+        let at = middle - inner / 2;
         n.links.forEach((s) => { strands.get(s)[key] = at + slot(s) / 2; at += slot(s) + STRAND_GAP; });
-        y += n.h + TILE_GAP;
+        y += n.h + NODE_GAP;
       });
-      return y - TILE_GAP;
+      return y - NODE_GAP;
     };
     const hl = stack(left, (s) => column.get(s.to_id), "y0", true);
     const hr = stack(right, (s) => row.get(s.from_id), "y1", false);
     const height = Math.max(hl, hr);
-    left.forEach((n) => { n.y += (height - hl) / 2; });
-    right.forEach((n) => { n.y += (height - hr) / 2; });
+    left.forEach((n) => { n.middle += (height - hl) / 2; });
+    right.forEach((n) => { n.middle += (height - hr) / 2; });
     strands.forEach((f) => { f.y0 += (height - hl) / 2; f.y1 += (height - hr) / 2; f.label = left[row.get(f.s.from_id)].links.length > 1; });
-    return { left, right, strands: [...strands.values()], height };
+    return { left, right, strands: [...strands.values()], height, face };
   }
 
-  /* ---- Ein Strang: Mitte, Steigung und halbe Dicke an der Stelle x ---- */
+  /* ---- Ein Band: Mitte, Steigung und halbe Dicke an der Stelle x ---- */
   function shape(f, width) {
-    const flat = 7, run = width - 2 * flat, half = f.h / 2;
-    const flare = clamp(6 - half * 0.5, 0, 4.5);
+    const half = f.h / 2;
     return (x) => {
-      const t = clamp((x - flat) / run);
-      const mid = f.y0 + (f.y1 - f.y0) * smooth(t);
-      const slope = ((f.y1 - f.y0) * 6 * t * (1 - t)) / run;
-      // Dünne Stränge laufen an den Kacheln breiter aus, wie ein Tropfen, der haftet
-      const end = Math.min(x, width - x);
-      return [mid, slope, half + flare * Math.exp(-end / 5.5)];
+      const t = clamp(x / width);
+      return [f.y0 + (f.y1 - f.y0) * smooth(t), ((f.y1 - f.y0) * 6 * t * (1 - t)) / width, half];
     };
   }
 
@@ -104,62 +103,81 @@
     const pen = canvas.getContext("2d");
     const image = pen.createImageData(w, canvas.height), px = image.data;
     const from = toLch(USER_COLORS[f.s.from]), to = toLch(USER_COLORS[f.s.to]);
-    const bump = (v, c, s) => Math.exp(-(((v - c) / s) ** 2));
     for (let i = 0; i < w; i++) {
       const x = (i + 0.5) / dpr, u = x / width;
       const [mid, slope, half] = at(x);
       const lean = 1 / Math.sqrt(1 + slope * slope), reach = half / lean + 1;
       const base = mixColor(from, to, smooth(u));
-      const rim = Math.min(half, 17), fine = clamp(half / 9, 0.32, 1);
-      // Der Glanz liegt nicht gleichmäßig, sondern läuft an den Enden aus
-      const gleam = 0.42 + 0.58 * Math.sin(Math.PI * clamp(u * 1.08 - 0.02)) ** 1.4;
       for (let j = Math.max(0, Math.floor((mid - reach - top) * dpr)); j < Math.min(canvas.height, (mid + reach - top) * dpr + 1); j++) {
         const d = (top + (j + 0.5) / dpr - mid) * lean, e = half - Math.abs(d);
         const cover = clamp(e * dpr + 0.5);
         if (!cover) continue;
-        const v = d / half, bevel = (1 - clamp(e / rim)) ** 2;
-        // Klares Inneres, zum Rand hin wird das Glas dicker und leuchtet
-        let a = 0.23 + 0.58 * bevel;
-        let glow = 1;
-        // Unten sammelt sich das Licht, das oben hineinfällt
-        if (d > 0) {
-          const pool = bump(e, rim * 0.26, rim * 0.42);
-          glow += 0.1 * pool;
-          a += 0.42 * pool;
-        }
-        const rgb = base.map((c) => c * glow);
-        // Regenbogen im Schliff: jede Farbe bricht ein Stück weiter innen
-        if (half > 5) {
-          const fan = (d < 0 ? 0.3 : 0.1) * gleam;
-          [0.24, 0.38, 0.52].forEach((c, k) => { rgb[d < 0 ? 2 - k : k] += fan * bump(e / rim, c, 0.12); });
-          if (d < 0) a += 0.22 * gleam * bump(e / rim, 0.38, 0.2);
-        }
-        // Weicher Widerschein oben, darüber die scharfe Lichtkante
-        const sheen = d < 0 ? 0.13 * smooth(clamp(-v)) * smooth(clamp(e / (rim * 0.4))) : 0;
-        const edge = d < 0 ? 0.95 * bump(e, 1.7 * fine, 0.8 * fine + 0.15) * gleam : 0.5 * bump(e, 1.1 * fine, 0.55 * fine + 0.1) * gleam;
-        const white = clamp(sheen + edge);
-        const out = a + white * (1 - a), k = (j * w + i) * 4;
-        for (let c = 0; c < 3; c++) px[k + c] = 255 * clamp((rgb[c] * a * (1 - white) + white) / out);
-        px[k + 3] = 255 * clamp(out) * cover;
+        // Glas in Ruhe: oben eine feine Lichtkante, darunter weicher Glanz, unten satte Farbe
+        const rise = -d / half, u1 = Math.min(1, half / 5);
+        const line = d < 0 ? 0.5 * u1 * Math.exp(-(((e - 1) / 0.75) ** 2)) * (0.35 + 0.65 * Math.sin(Math.PI * u)) : 0;
+        const white = clamp(0.16 * smooth(clamp(rise * 0.5 + 0.5)) ** 2 + line);
+        const deep = 1 - 0.13 * smooth(clamp(-rise)), a = 0.86 + 0.06 * Math.abs(rise), k = (j * w + i) * 4;
+        for (let c = 0; c < 3; c++) px[k + c] = 255 * clamp(base[c] * deep + (1 - base[c]) * white);
+        px[k + 3] = 255 * a * cover;
       }
     }
     pen.putImageData(image, 0, 0);
-    return { canvas, top, at, f, half: f.h / 2, tint: mixColor(from, to, 0.5).map((c) => Math.round(255 * (0.45 + 0.55 * c))) };
+    // Dieselbe Form voll deckend, zum Ausstanzen des Scheins
+    const solid = document.createElement("canvas");
+    solid.width = w;
+    solid.height = canvas.height;
+    for (let k = 3; k < px.length; k += 4) px[k] = Math.min(255, px[k] * 1.17);
+    solid.getContext("2d").putImageData(image, 0, 0);
+    return { canvas, solid, top, at, f, half: f.h / 2 };
+  }
+
+  // Alle fertigen Bänder in einem Bild, darunter ein weicher Schein in ihrer Farbe
+  function merge(strands, width, height, dpr) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(width * dpr);
+    canvas.height = Math.ceil(height * dpr);
+    const pen = canvas.getContext("2d");
+    strands.forEach((g) => {
+      pen.shadowColor = `rgba(${mixColor(toLch(USER_COLORS[g.f.s.from]), toLch(USER_COLORS[g.f.s.to]), 0.5).map((c) => Math.round(c * 255))},.42)`;
+      pen.shadowBlur = 16 * dpr;
+      pen.shadowOffsetY = 5 * dpr;
+      pen.drawImage(g.canvas, 0, Math.round(g.top * dpr));
+    });
+    pen.shadowColor = "transparent";
+    // Der Schein läuft zu den Seiten hin aus, statt am Bildrand abzureißen
+    const fade = pen.createLinearGradient(0, 0, canvas.width, 0);
+    [[0, 0], [0.14, 1], [0.86, 1], [1, 0]].forEach(([at, a]) => fade.addColorStop(at, `rgba(0,0,0,${a})`));
+    pen.globalCompositeOperation = "destination-in";
+    pen.fillStyle = fade;
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+    pen.globalCompositeOperation = "destination-out";
+    strands.forEach((g) => pen.drawImage(g.solid, 0, Math.round(g.top * dpr)));
+    pen.globalCompositeOperation = "source-over";
+    strands.forEach((g) => pen.drawImage(g.canvas, 0, Math.round(g.top * dpr)));
+    return canvas;
+  }
+
+  // Ein Lichtfleck, einmal gemalt und dann nur noch verschoben
+  const spark = document.createElement("canvas");
+  spark.width = spark.height = 128;
+  {
+    const pen = spark.getContext("2d"), glow = pen.createRadialGradient(64, 64, 0, 64, 64, 64);
+    [[0, 0.5], [0.25, 0.36], [0.55, 0.12], [1, 0]].forEach(([at, a]) => glow.addColorStop(at, `rgba(255,255,255,${a})`));
+    pen.fillStyle = glow;
+    pen.fillRect(0, 0, 128, 128);
   }
 
   /* ---- Bild für Bild ---- */
-  function draw(now) {
-    const { pen, canvas, strands, width, height, dpr, start } = scene;
-    const t = still.matches ? 1e6 : now - start;
-    pen.setTransform(dpr, 0, 0, dpr, 0, 0);
-    pen.clearRect(0, 0, width, height);
+  const LONG = 58, GROW = 1050, WAIT = 110;
+  function grow({ pen, strands, width, dpr }, t) {
     strands.forEach((g, i) => {
-      const grown = clamp((t - 220 - i * 110) / 1050);
+      const grown = clamp((t - 220 - i * WAIT) / GROW);
       if (!grown) return;
       const tip = width * (1 - (1 - grown) ** 3);
       pen.save();
+      pen.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (grown < 1) {
-        // Runder Kopf, solange das Glas noch fließt
+        // Runder Kopf, solange das Band noch fließt
         const head = Math.min(g.half, 26, tip);
         const [mid, slope, half] = g.at(tip - head);
         const lean = Math.atan(slope), cos = Math.cos(lean), sin = Math.sin(lean);
@@ -171,34 +189,57 @@
         pen.closePath();
         pen.clip();
       }
-      const layer = scene.layer, brush = layer.getContext("2d");
-      brush.setTransform(1, 0, 0, 1, 0, 0);
-      brush.globalCompositeOperation = "copy";
-      brush.drawImage(g.canvas, 0, Math.round(g.top * dpr));
-      if (!still.matches) {
-        // Lichter wandern zum Empfänger, sichtbar nur im Glas selbst
-        brush.globalCompositeOperation = "source-atop";
-        const pace = 2900 + i * 330;
-        for (let n = 0; n < 2; n++) {
-          const u = (((t / pace + n / 2 + i * 0.37) % 1) + 1) % 1;
-          const x = -0.2 * width + 1.4 * width * u;
-          const [y, slope, r] = g.at(clamp(x, 0, width));
-          const size = Math.max(7, r * 0.95), long = 24 + r * 0.55;
-          brush.setTransform(dpr, 0, 0, dpr, x * dpr, y * dpr);
-          brush.rotate(Math.atan(slope));
-          brush.scale(long, size);
-          const shine = brush.createRadialGradient(0.25, 0, 0, 0, 0, 1);
-          shine.addColorStop(0, "rgba(255,255,255,.62)");
-          shine.addColorStop(0.35, `rgba(${g.tint},.36)`);
-          shine.addColorStop(1, `rgba(${g.tint},0)`);
-          brush.fillStyle = shine;
-          brush.fillRect(-1, -1, 2, 2);
-        }
-      }
       pen.setTransform(1, 0, 0, 1, 0, 0);
-      pen.drawImage(layer, 0, 0);
+      pen.drawImage(g.canvas, 0, Math.round(g.top * dpr));
       pen.restore();
     });
+  }
+
+  // Lichter wandern zum Empfänger, sichtbar nur im Band selbst. Gerechnet wird dafür nur
+  // der kleine Ausschnitt um jedes Licht. Kommt es an, leuchtet der Ring kurz auf.
+  function lights({ pen, strands, width, dpr, patch, rings }, t) {
+    const brush = patch.getContext("2d");
+    const hits = new Map();
+    strands.forEach((g, i) => {
+      const time = t - 220 - i * WAIT - GROW;
+      if (time < 0) return;
+      const x = -LONG + (width + 2 * LONG) * ((time / (3400 + i * 430)) % 1);
+      const [y, slope, half] = g.at(clamp(x, 0, width));
+      const reach = half + 6 + Math.abs(slope) * LONG;
+      const px = Math.max(0, Math.floor((x - LONG) * dpr)), py = Math.max(0, Math.floor((y - reach) * dpr));
+      const pw = Math.min(patch.width, Math.ceil((x + LONG) * dpr) - px), ph = Math.min(patch.height, Math.ceil((y + reach) * dpr) - py);
+      const id = g.f.s.to_id;
+      hits.set(id, Math.max(hits.get(id) || 0, Math.exp(-(((x - width - 8) / 26) ** 2))));
+      if (pw <= 0 || ph <= 0) return;
+      brush.setTransform(1, 0, 0, 1, 0, 0);
+      brush.globalCompositeOperation = "source-over";
+      brush.clearRect(0, 0, pw, ph);
+      brush.drawImage(g.canvas, -px, Math.round(g.top * dpr) - py);
+      brush.globalCompositeOperation = "source-in";
+      brush.setTransform(dpr, 0, 0, dpr, x * dpr - px, y * dpr - py);
+      brush.rotate(Math.atan(slope));
+      const tall = half * 1.8 + 8;
+      brush.drawImage(spark, -LONG, -tall, 2 * LONG, 2 * tall);
+      // "source-in" löscht nur, wo der Fleck hinkommt: den Rest nicht mitnehmen
+      pen.drawImage(patch, 0, 0, pw, ph, px, py, pw, ph);
+    });
+    rings.forEach((el, id) => { el.style.opacity = (hits.get(id) || 0).toFixed(2); });
+  }
+
+  function draw(now) {
+    const { pen, canvas, strands, start, whole } = scene;
+    const t = still.matches ? 1e6 : now - start, done = 220 + (strands.length - 1) * WAIT + GROW;
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    pen.clearRect(0, 0, canvas.width, canvas.height);
+    if (t < done) grow(scene, t);
+    // Zum Schluss blendet das fertige Bild mit dem Schein darüber
+    const settled = clamp((t - done + 260) / 260);
+    if (settled) {
+      pen.globalAlpha = settled;
+      pen.drawImage(whole, 0, 0);
+      pen.globalAlpha = 1;
+    }
+    if (!still.matches && t > done) lights(scene, t);
     canvas.style.opacity = 1;
   }
 
@@ -218,11 +259,13 @@
     if (scene.canvas.offsetWidth !== scene.width) { build(); return; }
     scene.start = performance.now();
     if (!still.matches) {
-      scene.box.querySelectorAll(".flow-tile").forEach((el) => {
+      scene.box.querySelectorAll(".flow-person").forEach((el) => {
         const right = el.classList.contains("right"), i = Number(el.dataset.i);
-        el.animate({ opacity: [0, 1], transform: [`translateX(${right ? 18 : -18}px) scale(.94)`, "none"] },
+        el.animate({ opacity: [0, 1], transform: ["scale(.7)", "none"] },
           { duration: 700, delay: (right ? 620 : 0) + i * 90, easing: "cubic-bezier(.2,1.15,.3,1)", fill: "backwards" });
       });
+      scene.box.querySelectorAll(".flow-bar").forEach((el) => el.animate({ transform: ["scaleY(0)", "none"] },
+        { duration: 600, delay: el.classList.contains("right") ? 760 : 140, easing: "cubic-bezier(.2,.9,.25,1)", fill: "backwards" }));
       scene.box.querySelectorAll(".flow-label").forEach((el, i) => el.animate({ opacity: [0, 1] }, { duration: 500, delay: 900 + i * 70, fill: "backwards" }));
     }
     wake();
@@ -231,11 +274,12 @@
   function build() {
     const box = document.getElementById("moneyFlowDiagram");
     if (!data || !box) return;
-    const plan = arrange(data);
-    const tile = (n, i, side) => `<div class="flow-tile ${side}" data-i="${i}" style="--hue:${USER_COLORS[n.name] || "#ffd400"};top:${n.y}px;height:${n.h}px">
-      ${USER_AVATARS[n.name] && n.h >= PHOTO_FROM ? avatarCircleHtml(n.name, 28) : ""}<b>${escapeHtml(n.name)}</b><span>${formatEuro(n.total)}</span></div>`;
+    const plan = arrange(data, box.offsetWidth < 290);
+    const person = (n, i, side) => `<div class="flow-person ${side}" data-i="${i}" style="--hue:${USER_COLORS[n.name] || "#ffd400"};top:${n.middle - plan.face / 2 - 3}px">
+        <div class="flow-face">${side === "right" ? `<i class="flow-glow" data-id="${n.id}"></i>` : ""}${avatarCircleHtml(n.name, plan.face)}</div><b>${escapeHtml(n.name)}</b><span>${formatEuro(n.total)}</span></div>
+      <i class="flow-bar ${side}" style="--hue:${USER_COLORS[n.name] || "#ffd400"};top:${n.middle - n.bar / 2}px;height:${n.bar}px"></i>`;
     box.style.height = `${plan.height}px`;
-    box.innerHTML = `<canvas aria-hidden="true"></canvas>${plan.left.map((n, i) => tile(n, i, "left")).join("")}${plan.right.map((n, i) => tile(n, i, "right")).join("")}
+    box.innerHTML = `<canvas aria-hidden="true"></canvas>${plan.left.map((n, i) => person(n, i, "left")).join("")}${plan.right.map((n, i) => person(n, i, "right")).join("")}
       ${plan.strands.filter((f) => f.label).map((f) => `<span class="flow-label" style="top:${f.y0}px">${formatEuro(f.s.amount)}</span>`).join("")}`;
     const canvas = box.querySelector("canvas");
     const width = canvas.offsetWidth;
@@ -244,10 +288,12 @@
     const dpr = Math.min(3, devicePixelRatio || 1);
     canvas.width = Math.ceil(width * dpr);
     canvas.height = Math.ceil(plan.height * dpr);
-    const layer = document.createElement("canvas");
-    layer.width = canvas.width;
-    layer.height = canvas.height;
-    scene = { box, canvas, layer, pen: canvas.getContext("2d"), width, height: plan.height, dpr, start: 0, near: true, strands: plan.strands.map((f) => light(f, width, plan.height, dpr)) };
+    const strands = plan.strands.map((f) => light(f, width, plan.height, dpr));
+    const patch = document.createElement("canvas");
+    patch.width = Math.ceil(2 * LONG * dpr);
+    patch.height = canvas.height;
+    const rings = new Map([...box.querySelectorAll(".flow-glow")].map((el) => [Number(el.dataset.id), el]));
+    scene = { box, canvas, patch, rings, pen: canvas.getContext("2d"), width, height: plan.height, dpr, start: 0, near: true, strands, whole: merge(strands, width, plan.height, dpr) };
     watcher.disconnect();
     watcher.observe(canvas);
     play();
