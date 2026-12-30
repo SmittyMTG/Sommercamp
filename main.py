@@ -153,6 +153,10 @@ class PasswordChangeRequest(BaseModel):
     new_password: str
 
 
+class IbanUpdate(BaseModel):
+    iban: str | None
+
+
 # --- Routes ---
 @app.get("/", name="index", response_class=HTMLResponse)
 def home(request: Request):
@@ -232,6 +236,7 @@ def get_me(request: Request, db: Session = Depends(get_db)):
         "role": me.role,
         "avatar_path": me.avatar_path,
         "color": me.color,
+        "iban": me.iban,
     }
 
 
@@ -438,6 +443,28 @@ def change_own_password(request: Request, payload: PasswordChangeRequest, db: Se
     db.query(assistant.OAuthToken).filter(assistant.OAuthToken.user_id == me.id).delete()
     db.commit()
     return {"ok": True}
+
+
+@app.patch("/api/me/iban")
+def update_own_iban(request: Request, payload: IbanUpdate, db: Session = Depends(get_db)):
+    username = get_current_user(request)
+    if not username:
+        return JSONResponse(status_code=401, content={"error": "unauthorized"})
+
+    me = db.query(User).filter(User.username == username).first()
+    if not me:
+        return JSONResponse(status_code=404, content={"error": "not found"})
+
+    iban = payload.iban.strip() if payload.iban else None
+    # IBAN darf 17-34 Zeichen haben (deutsche IBAN mit BIC) oder leer bleiben
+    if iban and not re.fullmatch(r"[A-Z0-9 ]{17,34}", iban.upper()):
+        return JSONResponse(status_code=400, content={"error": "IBAN muss 17 bis 34 alphanumerische Zeichen haben (Bücherstern optional)"})
+    if iban and iban.count(" ") > 2:
+        return JSONResponse(status_code=400, content={"error": "IBAN hat zu viele Buchstern"})
+
+    me.iban = iban if iban else None
+    db.commit()
+    return {"iban": me.iban}
 
 
 _AVATAR_CONTENT_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}

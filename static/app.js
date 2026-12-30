@@ -447,7 +447,100 @@ if (appShellEl) {
   });
 }
 
-/* ---------- Profil (Passwort ändern, Profilbild) ---------- */
+/* ---------- Profil (IBAN, Passwort ändern, Profilbild) ---------- */
+
+// IBAN hinterlegen / bearbeiten
+const ibanFold = document.querySelector("#profile > .fold");
+if (ibanFold) {
+  const ibanInput = ibanFold.querySelector("input[type='text']");
+  const ibanError = ibanFold.querySelector(".iban-error");
+  const ibanSave = ibanFold.querySelector(".iban-save-btn");
+  const ibanReset = ibanFold.querySelector(".iban-reset");
+
+  // IBAN im Profil anzeigen (leer, wenn keine hinterlegt)
+  async function renderProfile() {
+    showProfileNote("");
+    setPasswordFold(false);
+    const { me } = await fetchUsersAndMe();
+    if (!me) return;
+    document.getElementById("profileName").textContent = me.username;
+    document.getElementById("profileUsername").textContent = me.username;
+    if (me.color) document.getElementById("profileColor").value = me.color;
+    // showProfilePhoto bleibt gleich, IBAN kommt unten dazu
+    showProfilePhoto(me.avatar_path, me.username);
+
+    // IBAN anzeigen/leeren
+    const ibanValue = me.iban || "";
+    const cleanIban = ibanValue.replace(/\*/g, "");
+    if (cleanIban) {
+      ibanInput.value = ibanValue;
+      ibanFold.querySelector(".iban-note").textContent = `Deine IBAN: ${cleanIban}`;
+      ibanReset.classList.remove("hidden");
+    } else {
+      ibanInput.value = "";
+      ibanFold.querySelector(".iban-note").textContent = "Keine IBAN hinterlegt";
+      ibanReset.classList.add("hidden");
+    }
+  }
+
+  // IBAN speichern
+  if (ibanSave) {
+    ibanSave.addEventListener("click", async () => {
+      const raw = ibanInput.value.trim();
+      if (!raw) {
+        ibanError.textContent = "Bitte eine IBAN eingeben.";
+        ibanError.classList.remove("hidden");
+        return;
+      }
+
+      // IBAN-Validierung (17-34 Zeichen, optional mit Büchernstern)
+      const clean = raw.replace(/\*/g, "");
+      if (!/^[A-Z]{0,2}\d{4}[A-Z0-9]*\s\d{4}[\dA-Z]{5}|[A-Z]{2}\d{2}BIC?\d{4}[A-Z0-9]{16}$/.test(clean)) {
+        // Einfacherer Regex: 17-34 Zeichen, Großbuchstaben und Ziffern
+        const ibanRegex = /^[A-Z0-9\s]*$/;
+        if (!ibanRegex.test(clean) || clean.length < 17 || clean.length > 34) {
+          ibanError.textContent = "IBAN ist nicht korrekt (17–34 Zeichen, Buchstaben groß, optional mit * statt eines Zeichens).";
+          ibanError.classList.remove("hidden");
+          return;
+        }
+      }
+
+      const res = await fetch("/api/me/iban", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ iban: raw }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        ibanError.textContent = data.error || "IBAN konnte nicht gespeichert werden.";
+        ibanError.classList.remove("hidden");
+        return;
+      }
+
+      // Fehler ausblenden, Profil neu laden
+      ibanError.classList.add("hidden");
+      ibanInput.value = "";
+      await fetchUsersAndMe();
+      renderProfile();
+    });
+  }
+
+  // IBAN löschen
+  if (ibanReset) {
+    ibanReset.addEventListener("click", async () => {
+      const res = await fetch("/api/me/iban", { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        ibanError.textContent = data.error || "IBAN konnte nicht gelöscht werden.";
+        ibanError.classList.remove("hidden");
+        return;
+      }
+      await fetchUsersAndMe();
+      renderProfile();
+    });
+  }
+}
 
 function applyAvatarToButton(avatarPath, color) {
   const img = document.getElementById("profileAvatarImg");

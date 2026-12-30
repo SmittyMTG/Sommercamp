@@ -140,6 +140,17 @@
         </div>
 
         <h3 class="home-section">Konto &amp; Sicherheit</h3>
+        <div class="card group fold" id="ibanFold">
+          <button type="button" class="group-row clickable fold-toggle" aria-expanded="false" aria-controls="ibanFields"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8 3v4M16 3v4"/></svg><span>IBAN hinterlegen</span><svg class="ico fold-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.500 6.500 6.500L9 18.500"/></svg></button>
+          <form class="fold-body" id="ibanFields" inert><div class="form-stack">
+            <label>Deine IBAN für Überweisungen (optional, 17–34 Zeichen, z.B. mit Büchernstern)</label>
+            <input type="text" name="iban" autocomplete="off" placeholder="DE09 … oder DE*9 …">
+            <p id="ibanNote" class="profile-note muted hidden"><small>Die IBAN wird allen Mitgliedern angezeigt, um einfache Überweisungen zu ermöglichen.</small></p>
+            <p id="ibanError" class="error-text hidden"></p>
+            <button type="submit" class="primary">IBAN speichern</button>
+          </div></form>
+        </div>
+
         <div class="card group fold" id="passwordFold">
           <button type="button" class="group-row clickable fold-toggle" aria-expanded="false" aria-controls="passwordFields"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="16" r="4.200"/><path d="m11 13 8.500-8.500M16 8l2.800 2.800"/></svg><span>Passwort ändern</span><svg class="ico fold-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.500 6.500 6.500L9 18.500"/></svg></button>
           <form class="fold-body" id="passwordFields" inert><div class="form-stack">
