@@ -1707,9 +1707,8 @@ function explainMergeChain(m, idx, total) {
         ${explainChainHop(m.amt_out)}
         <div class="explain-chain-node">${nameTag(m.v)}</div>
       </div>
-      <p class="explain-transfer-calc">min(${formatEuro(m.amt_in)}, ${formatEuro(m.amt_out)}) = ${formatEuro(m.amount)}</p>
       <div class="explain-example-block">
-        <p class="explain-example-direction-title">${formatEuro(m.amount)} wird direkt ${escapeHtml(m.u)} → ${escapeHtml(m.v)} verschoben — ${escapeHtml(m.m)} wird dafür übersprungen:</p>
+        <p class="explain-example-direction-title">${escapeHtml(m.m)} reicht ${formatEuro(m.amount)} nur durch, also zahlt ${escapeHtml(m.u)} sie direkt an ${escapeHtml(m.v)}:</p>
         <div class="explain-example-item"><span>${escapeHtml(m.u)} → ${escapeHtml(m.m)}</span><span>${formatEuro(m.amt_in)} → ${formatEuro(inAfter)}</span></div>
         <div class="explain-example-item"><span>${escapeHtml(m.m)} → ${escapeHtml(m.v)}</span><span>${formatEuro(m.amt_out)} → ${formatEuro(outAfter)}</span></div>
         <div class="explain-example-item"><span>${escapeHtml(m.u)} → ${escapeHtml(m.v)}</span><span>+${formatEuro(m.amount)}</span></div>
@@ -1794,28 +1793,25 @@ function explainExampleBlock(ex) {
   `;
 }
 
+const EXPLAIN_EXAMPLE = () => `<div class="explain-slide" data-example></div>`;
+
 function buildExplainSlides(data) {
   const { pairs, netted_pairs, merges, steps, examples } = data;
 
   const slides = [];
 
-  slides.push(() => `
-    <div class="explain-slide">
-      <p>Jede gemeinsame Ausgabe erzeugt eine direkte Schuld: wer bezahlt hat, bekommt ein Guthaben — wer beteiligt war, schuldet seinen Anteil.</p>
-      <p>Zuerst wird das <strong>nur zwischen den zwei beteiligten Personen</strong> verrechnet. Ergibt sich daraus eine Kette (A schuldet B, B schuldet C), wird die Kette danach aufgelöst, damit möglichst wenige Überweisungen nötig sind.</p>
-      ${
-        examples && examples.length
-          ? `
-        <p class="explain-slide-label">Beispiele — jedes Paar im Detail</p>
+  slides.push(EXPLAIN_EXAMPLE);
+
+  if (examples && examples.length) {
+    slides.push(() => `
+      <div class="explain-slide">
+        <p class="explain-slide-label">Eure Ausgaben, Paar für Paar</p>
         <div class="explain-merge-list">
           ${examples.map((ex) => explainExampleBlock(ex)).join("")}
         </div>
-        <p class="muted">Diese Summen werden im nächsten Schritt pro Paar gegeneinander verrechnet.</p>
-      `
-          : ""
-      }
-    </div>
-  `);
+      </div>
+    `);
+  }
 
   slides.push(() => `
     <div class="explain-slide">
@@ -1881,6 +1877,8 @@ function renderExplainSlide() {
   // (evtl. heruntergescrollten) Folie stehen — jede Folie soll aber immer
   // oben beginnen.
   settlementExplainBodyEl.scrollTop = 0;
+  const example = settlementExplainBodyEl.querySelector("[data-example]");
+  if (example) startExplainExample(example);
   requestAnimationFrame(() => {
     const slideEl = settlementExplainBodyEl.querySelector(".explain-slide");
     if (slideEl) requestAnimationFrame(() => slideEl.classList.add("in"));
@@ -1911,8 +1909,9 @@ async function openSettlementExplain() {
     const data = await res.json();
 
     if (!data.steps || data.steps.length === 0) {
-      settlementExplainBodyEl.innerHTML = `<div class="explain-slide in"><p class="muted">Aktuell ist nichts offen — alles ausgeglichen.</p></div>`;
-      explainSlides = [];
+      explainSlides = [EXPLAIN_EXAMPLE];
+      explainSlideIndex = 0;
+      renderExplainSlide();
       return;
     }
 

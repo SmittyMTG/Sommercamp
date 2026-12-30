@@ -243,7 +243,6 @@ dialog{border:none;padding:0;background:transparent;overflow:visible;width:min(6
 .explain-pair-net-calc strong{color:var(--text);font-family:inherit}
 .explain-arrow-line{position:relative;width:100%;height:2px;background:var(--line)}
 .explain-arrow-head{position:absolute;right:-2px;top:50%;transform:translateY(-50%);font-size:16px;color:var(--line)}
-.explain-transfer-calc{font-family:monospace;font-size:12px;color:var(--muted);text-align:center}
 .explain-chain{display:flex;align-items:center;gap:6px;margin-bottom:14px}
 .explain-chain-node{font-size:13px;flex:none}
 .explain-chain-arrow{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;min-width:0}
@@ -562,3 +561,23 @@ input.user-color-input{width:38px;height:38px;padding:0;border-radius:99px;overf
 }
 
 @media (prefers-reduced-motion:reduce){dialog[open] .modal-card,dialog[open]::backdrop{animation:none}*,*::before,*::after,::backdrop{transition-duration:.01s!important}}
+
+/* Beispiel "Wie kommt das zustande?" (explain.js) */
+.ex-steps{display:flex;gap:6px;margin-bottom:6px}.ex-steps button{flex:1;padding:9px 0;background:none;border:none;box-shadow:none}.ex-steps button::before,.ex-steps button::after{content:none}
+.ex-steps i{display:block;height:4px;border-radius:4px;background:linear-gradient(var(--me-color,var(--yellow)),var(--me-color,var(--yellow))) 0/0 100% no-repeat rgba(255,255,255,.18)}
+.ex-steps .done i{background-size:100% 100%}.ex-steps .now i{animation:exBar var(--ex-time) linear forwards}[data-step="5"] .ex-steps .now i{animation-duration:.4s}
+@keyframes exBar{to{background-size:100% 100%}}
+.ex-stage{display:block;width:100%;max-width:400px;margin:0 auto;cursor:pointer}.ex-stage text{fill:#fff;font-size:14px;font-weight:700;text-anchor:middle}
+.ex-person circle{fill:color-mix(in oklab,var(--c) 26%,#14122b);stroke:var(--c);stroke-width:2.500}.ex-person path{fill:none;stroke:var(--c);stroke-width:1.700;stroke-linecap:round}
+.ex-person{transition:opacity .5s}.ex-person .sum{font-size:13px;font-weight:600;fill:var(--muted)}.ex-person .sum[data-sign="+"]{fill:var(--green)}.ex-person .sum[data-sign="−"]{fill:var(--red)}
+.ex-debt line{stroke:#fff;stroke-width:2.500;stroke-linecap:round;stroke-dasharray:1 1;stroke-dashoffset:1;transition:stroke-dashoffset .8s ease}.ex-debt{opacity:0;transition:opacity .5s}.ex-debt .what{font-size:12px;font-weight:600;fill:var(--muted)}
+[data-step="1"] .one,:is([data-step="2"],[data-step="3"]) :is(.one,.two),:is([data-step="4"],[data-step="5"]) .direct{opacity:1}
+[data-step="1"] .one line,:is([data-step="2"],[data-step="3"]) :is(.one,.two) line,:is([data-step="4"],[data-step="5"]) .direct line{stroke-dashoffset:0}
+[data-step="4"] :is(.one,.two){opacity:.16}[data-step="4"] :is(.one,.two) line{stroke-dashoffset:0}
+[data-step="1"] .p2,:is([data-step="4"],[data-step="5"]) .p1{opacity:.5}[data-step="5"] .p1{opacity:1}
+[data-step="5"] .sum{animation:exPop .6s .3s ease both;transform-box:fill-box;transform-origin:center}@keyframes exPop{50%{transform:scale(1.350)}}
+.ex-coin{transform:scale(0)}.ex-coin circle{fill:var(--yellow)}.ex-coin text{fill:#2a1d00;font-size:13px;font-weight:900}
+.ex-text{min-height:52px;margin:6px 0 0!important;text-align:center;font-size:16px}.ex-text b,.ex-text span{display:block}.ex-text span{color:var(--muted);margin-top:3px}
+.ex-again{display:block;margin:4px auto 0;visibility:hidden}[data-step="5"] .ex-again{visibility:visible}
+#settlementExplainPrev:disabled{visibility:hidden}
+.modal-header .icon-button{width:44px;height:44px;padding:0;flex:none;display:grid;place-items:center}

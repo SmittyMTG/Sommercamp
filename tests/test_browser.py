@@ -115,3 +115,15 @@ def test_aufgaben_auf_home(page):
     page.wait_for_selector("[data-todo=events]")
     page.wait_for_timeout(500)
     assert not page.locator("[data-todo=photo]").count()
+
+
+def test_rechenweg_beispiel(page):
+    page.click("#mainNav [data-screen=costs]")
+    page.click("#costsViewRow [data-view=open]")
+    page.click("#explainSettlementsBtn")
+    step = lambda: page.get_attribute("[data-example]", "data-step")
+    assert step() == "1"
+    page.click(".ex-steps button >> nth=4")
+    assert step() == "5" and page.is_visible(".ex-again")
+    page.click("#settlementExplainNext")
+    assert page.locator(".explain-example-item").count()

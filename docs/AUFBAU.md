@@ -44,6 +44,7 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
 | `static/notify.js`, `static/sw.js` | Schalter für Meldungen, Service Worker |
 | `static/assistant.js` | Seite „KI verbinden“ |
 | `static/todo.js` | „Zu erledigen“ auf Home: andere Dateien melden Aufgaben mit `todos.set(gruppe, [...])` |
+| `static/explain.js` | Beispiel-Animation unter „Wie kommt das zustande?“ |
 | `static/flow.js` | Diagramm „Wer zahlt wem“ (Canvas) |
 | `static/glass.js`, `static/edges.js` | Glas-Linse in Leisten, Lichtbrechung an Rändern |
 
