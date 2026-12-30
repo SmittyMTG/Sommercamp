@@ -142,7 +142,11 @@ def push_state(me: User = Depends(current_user)):
 
 
 @router.patch("/api/push")
-def set_kinds(kinds: dict[str, bool], me: User = Depends(current_user), db: Session = Depends(get_db)):
+def patch_kinds(kinds: dict[str, bool], me: User = Depends(current_user), db: Session = Depends(get_db)):
+    return set_kinds(db, me, kinds)
+
+
+def set_kinds(db: Session, me: User, kinds: dict[str, bool]) -> dict:
     off = muted_kinds(me)
     for kind, on in kinds.items():
         if kind in KINDS:

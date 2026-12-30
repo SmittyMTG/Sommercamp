@@ -23,6 +23,7 @@ FastAPI, Jinja, SQLite, einfaches CSS und JavaScript ohne Build-Schritt.
 - **Kleinteilig live stellen:** nach jedem fertigen Schritt committen (deutsche Nachricht) und
   `tools/deploy.sh`, ohne nachzufragen. Die Gruppe testet direkt am Handy.
 - Neue Funktionen: erst Möglichkeiten mit Vor- und Nachteilen zeigen, nach der Entscheidung bauen.
+- Jede neue Funktion der App bekommt gleich ihr MCP-Werkzeug in `assistant.py`, samt `docs/KI-VERBINDEN.md`.
 - Zu jeder Funktion mit eigenen Regeln oder Rechten gehört ein Test in `tests/`.
 - Ändert sich der Aufbau, das Aussehen oder ein Ablauf, die passende Datei in `docs/` gleich mitändern.
 

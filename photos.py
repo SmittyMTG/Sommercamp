@@ -29,7 +29,7 @@ CANDIDATES = 6
 Image.MAX_IMAGE_PIXELS = 20_000_000
 
 # Kleine Modelle erkennen Heikles nicht zuverlässig, deshalb zusätzlich feste Wörter.
-# Lieber einmal zu oft das Standardbild als ein fröhliches Foto zur Beerdigung.
+# Lieber einmal zu oft gar kein Bild als ein fröhliches Foto zur Beerdigung.
 CRITICAL = re.compile(
     r"beerdig|bestattung|begräbnis|trauer|friedhof|grabstein|gestorben|\btod\b|\btot\b|todes|suizid|selbstmord|"
     r"krankenhaus|klinik|\barzt|ärzt|operation|\bop\b|chemo|krebs|therapie|abtreibung|unfall|scheidung|trennung|"

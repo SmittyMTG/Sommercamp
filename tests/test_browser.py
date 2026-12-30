@@ -67,6 +67,41 @@ def test_alle_ansichten_passen_auf_kleine_handys(page):
         assert not page.evaluate("(() => { const s = document.querySelector('.app-shell'); return s.scrollWidth > s.clientWidth })()"), screen
 
 
+def test_zurueck_fuehrt_zur_vorigen_ansicht(page):
+    active = lambda: page.evaluate("document.querySelector('.screen.active').id.slice(7)")
+
+    def back(expected):
+        page.go_back()
+        page.wait_for_selector(f"#screen-{expected}.active")
+
+    page.click("#mainNav [data-screen=calendar]")
+    page.click("#mainNav [data-screen=costs]")
+    page.click("#mainNav [data-screen=costs]")  # zweimal dieselbe zählt nur einmal
+    page.click("#mainNav [data-screen=more]")
+    page.click("#screen-more [data-goto=display]")
+    page.click("#screen-display .back-button")
+    page.wait_for_selector("#screen-more.active")
+    back("costs")
+    back("calendar")
+    back("home")
+    page.go_forward()
+    page.wait_for_selector("#screen-calendar.active")
+    page.reload()
+    page.wait_for_selector("#screen-calendar.active")
+    back("home")
+    # Bei offenem Fenster schließt Zurück nur das Fenster und fragt nach Eingaben
+    page.click("#mainNav [data-screen=polls]")
+    page.click("#mainNav [data-screen=home]")
+    page.click("#homeAddExpense")
+    page.wait_for_timeout(700)
+    page.fill("#modalBody input >> nth=0", "Testkauf")
+    page.go_back()
+    page.click("#confirmDialogOk")
+    page.wait_for_function("!document.querySelector('dialog[open]')")
+    assert active() == "home"
+    back("polls")
+
+
 def test_ausgabe_verwerfen_fragt_nach(page):
     page.click("#homeAddExpense")
     page.wait_for_timeout(700)
@@ -262,7 +297,7 @@ def test_linse_gleitet_von_home_zu_mehr(page, hold):
 
 
 def test_terminbild_auf_home(page):
-    """Gezeichnetes Bild zeigen, bei fehlender Datei zurück zum Standardbild."""
+    """Bild zeigen, ohne Bild oder bei fehlender Datei gar keins, nie einen Platzhalter."""
     picture = {"path": "/static/bg.svg"}
 
     def events(route):
@@ -270,14 +305,16 @@ def test_terminbild_auf_home(page):
         route.fulfill(response=response, json=[e | {"picture": picture["path"]} for e in response.json()])
 
     shows = lambda path: page.wait_for_function("(p) => { const i = document.querySelector('.home-event-img'); return i.getAttribute('src') === p && i.complete && i.naturalWidth > 0; }", arg=path)
-    shows("/static/event-kueste.jpg")
+    hidden = lambda: page.wait_for_selector(".home-event-img", state="hidden")
+    hidden()
     page.route("**/api/events", events)
     page.reload()
     shows("/static/bg.svg")
     picture["path"] = "/static/uploads/events/fehlt.svg"
     page.reload()
-    page.wait_for_selector("#homeEvent h3")
-    shows("/static/event-kueste.jpg")
+    page.wait_for_selector("#homeEvent .home-event-date")
+    page.wait_for_timeout(300)
+    hidden()
 
 
 @pytest.mark.parametrize("touch", [False, True])

@@ -128,6 +128,13 @@ def list_events(db: Session, me: User) -> list[dict]:
     ]
 
 
+def next_event(db: Session, me: User) -> dict | None:
+    """Der Termin, der auf Home groß steht. Dieselbe Auswahl wie renderHome in events.js."""
+    now = f"{now_berlin():%Y-%m-%dT%H:%M}"
+    return next((e for e in list_events(db, me) if e["mine"] in ("yes", "open")
+                 and (e["end"][:10] + "T23:59" if e["all_day"] else e["end"]) >= now), None)
+
+
 def create_event(db: Session, me: User, data: EventData) -> Event:
     event = Event(creator_id=me.id, **_clean(data))
     db.add(event)

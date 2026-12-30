@@ -30,11 +30,14 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
   kommenden Termine ohne Bild. Der Titel entscheidet, der Ort hilft nur, wenn er unklar ist. Bei einem Film sucht
   `photos.py` ihn bei Cinemeta und nimmt sein Querformat-Bild, das Modell wählt Film und Ausschnitt. Sonst sucht es
   gemeinfreie Fotos bei Openverse. Ohne Anmeldung sind dort zehn Suchen am Tag frei, der Rest wird
-  nachgeholt. Heikle Themen, Fehler und Ausfälle ergeben das Standardbild. Ohne `OLLAMA_URL` ist alles aus.
+  nachgeholt. Heikle Themen, Fehler und Ausfälle ergeben gar kein Bild. Das Bild steht schon in der ausgelieferten Seite
+  (`events.next_event`), damit beim Laden nichts umspringt. Ohne `OLLAMA_URL` ist alles aus.
+- **Zurück:** Jede Ansicht ist ein Eintrag im Verlauf (`rememberScreen` in `app.js`). Zurück führt zur vorigen Ansicht
+  an dieselbe Stelle, bei offenem Fenster schließt es erst das Fenster.
 - **Alte Umfragen:** `polls.import_poll` trägt eine Umfrage aus WhatsApp samt Datum und Stimmen nach, ohne Meldung und
   Erinnerung. Sie bleibt offen und ist als „Aus WhatsApp“ gekennzeichnet, weil eine Person die Stimmen für alle eingibt.
 - **IBAN:** Freiwillig im Profil, mit Kontoinhaber. Alle Angemeldeten sehen sie unter Offen, ändern kann jeder nur
-  die eigene. Der Server prüft die Prüfziffer. KI-Tools bekommen sie nicht.
+  die eigene. Der Server prüft die Prüfziffer. KI-Tools können die eigene eintragen, bekommen aber nie eine zu sehen.
 - **Fehler in Fenstern:** Wirft `onSubmit` in `openModal()` einen Fehler, steht er unten im Fenster. Doppelte Tipps
   werden abgefangen.
 - **Anmeldung:** Zehn falsche Passwörter sperren einen Namen für zehn Minuten. Ein neues Passwort meldet alle

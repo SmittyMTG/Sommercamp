@@ -225,18 +225,26 @@ def put_vote(poll_id: int, vote: Vote, me: User = Depends(current_user), db: Ses
     return {"ok": True}
 
 
-@router.put("/{poll_id}/closed")
-def put_closed(poll_id: int, closed: bool, me: User = Depends(current_user), db: Session = Depends(get_db)):
+def set_closed(db: Session, me: User, poll_id: int, closed: bool) -> None:
     _own(poll_id, me, db).closed = closed
     db.commit()
-    return {"ok": True}
 
 
-@router.delete("/{poll_id}")
-def delete_poll(poll_id: int, me: User = Depends(current_user), db: Session = Depends(get_db)):
+def remove_poll(db: Session, me: User, poll_id: int) -> None:
     poll = _own(poll_id, me, db)
     db.query(PollVote).filter(PollVote.poll_id == poll_id).delete()
     db.query(PollOption).filter(PollOption.poll_id == poll_id).delete()
     db.delete(poll)
     db.commit()
+
+
+@router.put("/{poll_id}/closed")
+def put_closed(poll_id: int, closed: bool, me: User = Depends(current_user), db: Session = Depends(get_db)):
+    set_closed(db, me, poll_id, closed)
+    return {"ok": True}
+
+
+@router.delete("/{poll_id}")
+def delete_poll(poll_id: int, me: User = Depends(current_user), db: Session = Depends(get_db)):
+    remove_poll(db, me, poll_id)
     return {"ok": True}

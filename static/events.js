@@ -7,8 +7,11 @@
   const heading = document.getElementById("eventHeading");
   const home = document.getElementById("homeEvent");
   const homeImage = document.querySelector(".home-event-img");
-  const defaultImage = homeImage.getAttribute("src");
-  homeImage.addEventListener("error", () => { if (homeImage.getAttribute("src") !== defaultImage) homeImage.src = defaultImage; });
+  let broken = null;
+  const hideBroken = () => { broken = homeImage.getAttribute("src"); homeImage.classList.add("hidden"); };
+  homeImage.addEventListener("error", hideBroken);
+  // Das Bild steht schon in der Seite und kann vor diesem Skript gescheitert sein
+  if (homeImage.getAttribute("src") && homeImage.complete && !homeImage.naturalWidth) hideBroken();
   const ICON = {
     clock: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/></svg>`,
     pin: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c4.500-4.600 7-8 7-11.300A7 7 0 0 0 5 9.700C5 13 7.500 16.400 12 21z"/><circle cx="12" cy="9.700" r="2.500"/></svg>`,
@@ -102,9 +105,10 @@
     const mine = upcoming().filter((e) => e.mine && e.mine !== "no");
     home.classList.toggle("hidden", !mine.length);
     document.getElementById("homeCamp").classList.toggle("hidden", mine.length > 0);
-    // Foto aus dem Internet (siehe photos.py), sonst das Standardbild
-    const image = mine[0]?.picture || defaultImage;
-    if (homeImage.getAttribute("src") !== image) homeImage.src = image;
+    // Bild aus dem Internet (siehe photos.py), sonst keins. Beim Laden steht es schon in der Seite.
+    const image = mine[0]?.picture;
+    homeImage.classList.toggle("hidden", !image || image === broken);
+    if (image && homeImage.getAttribute("src") !== image) homeImage.src = image;
     if (!mine.length) return;
     const [next, ...more] = mine;
     home.innerHTML = `

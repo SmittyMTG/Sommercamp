@@ -171,11 +171,13 @@ class IbanUpdate(BaseModel):
 
 # --- Routes ---
 @app.get("/", name="index", response_class=HTMLResponse)
-def home(request: Request):
+def home(request: Request, db: Session = Depends(get_db)):
     user = get_current_user(request)
     if not user:
         return RedirectResponse(url="/login", status_code=303)
-    page = templates.TemplateResponse("index.html", {"request": request, "user": user})
+    # Der nächste Termin steht gleich in der Seite, sonst springt beim Laden das Bild um
+    me = db.query(User).filter(User.username == user).first()
+    page = templates.TemplateResponse("index.html", {"request": request, "user": user, "next_event": me and events.next_event(db, me)})
     keep_cookie(request, page, request.cookies["session_token"])
     return page
 
@@ -300,10 +302,15 @@ def create_user(request: Request, payload: UserCreate, db: Session = Depends(get
     username = get_current_user(request)
     if not username:
         return JSONResponse(status_code=401, content={"error": "unauthorized"})
+    return add_user(db, username, payload.username)
+
+
+def add_user(db: Session, username: str, new_username: str):
+    """Legt im Namen von username eine Person an (auch für assistant.py)."""
     if not _require_admin(db, username):
         return JSONResponse(status_code=403, content={"error": "Nur Admins können Nutzer anlegen"})
 
-    new_username = payload.username.strip()
+    new_username = new_username.strip()
     if not 0 < len(new_username) <= 40:
         return JSONResponse(status_code=400, content={"error": "Der Name braucht 1 bis 40 Zeichen"})
     if _name_taken(db, new_username):
@@ -335,6 +342,11 @@ def update_user_color(user_id: int, request: Request, payload: UserColorUpdate, 
     username = get_current_user(request)
     if not username:
         return JSONResponse(status_code=401, content={"error": "unauthorized"})
+    return set_color(db, username, user_id, payload.color)
+
+
+def set_color(db: Session, username: str, user_id: int, color: str):
+    """Ändert die Farbe einer Person (auch für assistant.py)."""
     user = db.query(User).filter(User.id == user_id).first()
     # Die eigene Farbe darf jede:r ändern (Profil), fremde nur Admins.
     if not (user and user.username == username) and not _require_admin(db, username):
@@ -343,7 +355,7 @@ def update_user_color(user_id: int, request: Request, payload: UserColorUpdate, 
     if not user:
         return JSONResponse(status_code=404, content={"error": "not found"})
 
-    color = payload.color.strip().lower()
+    color = color.strip().lower()
     if not re.fullmatch(r"#[0-9a-f]{6}", color):
         return JSONResponse(status_code=400, content={"error": "Farbe muss ein Hex-Code sein, z. B. #ffd400"})
 
@@ -357,6 +369,11 @@ def update_username(user_id: int, request: Request, payload: UsernameUpdate, db:
     username = get_current_user(request)
     if not username:
         return JSONResponse(status_code=401, content={"error": "unauthorized"})
+    return rename_user(db, username, user_id, payload.username)
+
+
+def rename_user(db: Session, username: str, user_id: int, new_username: str):
+    """Benennt eine Person um (auch für assistant.py)."""
     if not _require_admin(db, username):
         return JSONResponse(status_code=403, content={"error": "Nur Admins können Nutzer umbenennen"})
 
@@ -364,7 +381,7 @@ def update_username(user_id: int, request: Request, payload: UsernameUpdate, db:
     if not user:
         return JSONResponse(status_code=404, content={"error": "not found"})
 
-    new_username = payload.username.strip()
+    new_username = new_username.strip()
     if not new_username:
         return JSONResponse(status_code=400, content={"error": "Nutzername darf nicht leer sein"})
     if len(new_username) > 40:
@@ -475,7 +492,11 @@ def update_own_iban(request: Request, payload: IbanUpdate, db: Session = Depends
     me = db.query(User).filter(User.username == username).first()
     if not me:
         return JSONResponse(status_code=404, content={"error": "not found"})
+    return set_iban(db, me, payload)
 
+
+def set_iban(db: Session, me: User, payload: IbanUpdate):
+    """Speichert oder löscht die eigene IBAN (auch für assistant.py)."""
     iban = re.sub(r"\s", "", payload.iban or "").upper()
     name = " ".join((payload.name or "").split())
     if iban and not _valid_iban(iban):
@@ -605,7 +626,11 @@ def get_expense_log(request: Request, db: Session = Depends(get_db)):
     username = get_current_user(request)
     if not username:
         return JSONResponse(status_code=401, content={"error": "unauthorized"})
+    return expense_log(db, username)
 
+
+def expense_log(db: Session, username: str) -> list[dict]:
+    """Verlauf aus Sicht von username (auch für assistant.py)."""
     # payment_confirmed bleibt bewusst in der Liste: Es entstehen zwar keine
     # neuen Einträge mehr (Bestätigungs-Workflow entfernt), aber ältere Log-
     # Zeilen aus der Zeit davor sind historisches Protokoll und bleiben sichtbar.
@@ -824,7 +849,11 @@ def update_expense_batch(
     me = db.query(User).filter(User.username == username).first() if username else None
     if not me:
         return JSONResponse(status_code=401, content={"error": "unauthorized"})
+    return change_expense(db, me, batch_id, payload)
 
+
+def change_expense(db: Session, me: User, batch_id: str, payload: ExpenseCreate):
+    """Ersetzt eine Ausgabe (auch für assistant.py)."""
     existing_rows = (
         db.query(Ausgabe).filter(Ausgabe.batch_id == batch_id, Ausgabe.status == "offen").all()
     )
@@ -858,7 +887,7 @@ def update_expense_batch(
                 created_by=original_created_by,
             )
         )
-    log_action(db, username, None, "expense_edited", f"{username} hat die Ausgabe „{betreff}“ bearbeitet")
+    log_action(db, me.username, None, "expense_edited", f"{me.username} hat die Ausgabe „{betreff}“ bearbeitet")
     db.commit()
 
     return {"batch_id": batch_id, "created": len(beneficiary_ids), "amounts": amounts, "betreff": betreff}
@@ -870,7 +899,11 @@ def delete_expense_batch(batch_id: str, request: Request, db: Session = Depends(
     me = db.query(User).filter(User.username == username).first() if username else None
     if not me:
         return JSONResponse(status_code=401, content={"error": "unauthorized"})
+    return remove_expense(db, me, batch_id)
 
+
+def remove_expense(db: Session, me: User, batch_id: str):
+    """Löscht eine Ausgabe (auch für assistant.py)."""
     existing_rows = (
         db.query(Ausgabe).filter(Ausgabe.batch_id == batch_id, Ausgabe.status == "offen").all()
     )
@@ -885,7 +918,7 @@ def delete_expense_batch(batch_id: str, request: Request, db: Session = Depends(
         .filter(Ausgabe.batch_id == batch_id, Ausgabe.status == "offen")
         .delete(synchronize_session=False)
     )
-    log_action(db, username, None, "expense_deleted", f"{username} hat die Ausgabe „{betreff}“ gelöscht")
+    log_action(db, me.username, None, "expense_deleted", f"{me.username} hat die Ausgabe „{betreff}“ gelöscht")
     db.commit()
     return {"ok": True, "deleted": deleted}
 

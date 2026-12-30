@@ -1,5 +1,5 @@
 """Bilder zu kommenden Terminen. Entstehen im Hintergrund, bis dahin (und bei heiklen
-Themen für immer) zeigt die App ihr Standardbild."""
+Themen für immer) zeigt die App keins."""
 import logging
 import secrets
 import threading

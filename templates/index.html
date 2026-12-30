@@ -51,9 +51,9 @@
 
         <article class="card home-card clickable" data-goto="calendar">
           <h2 class="home-card-title"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8 3v4M16 3v4"/></svg>Dein nächster Termin</h2>
-          <img class="home-event-img" src="/static/event-kueste.jpg" width="734" height="230" alt="">
-          <div id="homeEvent" class="hidden"></div>
-          <div id="homeCamp">
+          <img class="home-event-img{% if not next_event or not next_event.picture %} hidden{% endif %}"{% if next_event and next_event.picture %} src="{{ next_event.picture }}"{% endif %} width="734" height="230" alt="">
+          <div id="homeEvent"{% if not next_event %} class="hidden"{% endif %}>{% if next_event %}<h3 class="home-event-name">{{ next_event.title }}</h3>{% endif %}</div>
+          <div id="homeCamp"{% if next_event %} class="hidden"{% endif %}>
           <h3 class="home-event-name">Sommercamp 2027</h3>
           <p class="home-event-date"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8 3v4M16 3v4"/></svg>Termin noch offen</p>
           </div>

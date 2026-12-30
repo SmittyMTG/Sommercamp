@@ -50,12 +50,21 @@ mit Schlüssel, die offizielle MCP-Bibliothek in beiden Fassungen.
 
 ## Werkzeuge
 
-Lesen: `get_overview`, `list_events`, `list_polls`, `list_expenses`.
-Schreiben: `create_event`, `update_event`, `delete_event`, `answer_event`, `create_poll`, `vote`,
-`add_expense`, `record_payment`.
+| Bereich | Werkzeuge |
+|---|---|
+| Lesen | `get_overview`, `list_events`, `list_polls`, `list_expenses`, `get_history` |
+| Termine | `create_event`, `update_event`, `delete_event`, `answer_event` |
+| Umfragen | `create_poll`, `import_poll` (aus WhatsApp), `vote`, `close_poll`, `delete_poll` |
+| Geld | `add_expense`, `update_expense`, `delete_expense`, `record_payment` |
+| Eigenes Konto | `set_color`, `set_iban`, `set_notifications` |
+| Nur Admins | `rename_person` |
+
+Bewusst nicht dabei: Passwort ändern und Personen anlegen (das Passwort ginge an den KI-Anbieter), Profilbild
+hochladen und die IBANs der anderen.
 
 Personen stehen mit Namen da, auch „alle“ und „ich“ gehen. Neues Werkzeug: Funktion in `assistant.py`,
 Eintrag in `TOOLS` mit `read=True` bei reinem Lesen. Ohne diese Angabe fragt ChatGPT jedes Mal nach.
+`admin=True` blendet es für alle anderen aus, das Recht prüft trotzdem die Funktion selbst.
 
 ## Technik und Sicherheit
 

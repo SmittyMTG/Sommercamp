@@ -79,6 +79,18 @@ def test_foto_folgt_dem_termin(login, web, tmp_path):
     assert not list(tmp_path.iterdir())
 
 
+def test_bild_steht_schon_in_der_seite(login, web):
+    """Sonst sieht man beim Neuladen kurz etwas anderes."""
+    tom = login("Tom")
+    data = {"title": "Kanu <b>", "place": "", "start": "2098-01-01T18:00", "user_ids": [tom.get("/api/me").json()["id"]]}
+    event_id = tom.post("/api/events", json=data).json()["id"]
+    page = tom.get("/").text
+    assert "Kanu &lt;b&gt;" in page and 'home-event-img hidden" width' in page
+    refresh()
+    assert f'home-event-img" src="{picture(tom, event_id)}"' in tom.get("/").text
+    assert "Kanu" not in login("Lena").get("/").text  # nicht eingeladen
+
+
 def test_alle_kommenden_ohne_bild_bekommen_eins(login, web):
     """Auch Termine, die es vor dieser Funktion schon gab. Vergangene nicht."""
     tom = login("Tom")

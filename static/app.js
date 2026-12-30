@@ -58,7 +58,40 @@ document.addEventListener("error", (e) => {
 }, true);
 
 /* ---------- Screen switching ---------- */
+/* Jede Ansicht ist ein Eintrag im Verlauf des Browsers, damit Zurück (Knopf, Wischen, Pfeil)
+   zur vorigen Ansicht führt. i zählt mit, wie viele davon hinter uns liegen. */
+let historyIndex = history.state?.i || 0;
+
+function rememberScreen(name) {
+  const now = history.state;
+  if (now?.screen === name) return;
+  if (!now?.screen) { history.replaceState({ screen: name, i: historyIndex }, ""); return; }
+  history.replaceState({ ...now, scroll: document.querySelector(".app-shell").scrollTop }, "");
+  historyIndex += 1;
+  history.pushState({ screen: name, i: historyIndex }, "");
+}
+
+window.addEventListener("popstate", ({ state }) => {
+  if (!state?.screen || state.i === historyIndex) return;
+  const dialog = [...document.querySelectorAll("dialog[open]")].at(-1);
+  if (dialog) {
+    // Erst das Fenster schließen wie mit Escape, die Ansicht dahinter bleibt
+    history.go(historyIndex - state.i);
+    if (dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) dialog.close();
+    return;
+  }
+  historyIndex = state.i;
+  goToScreen(state.screen, { preserveScroll: true });
+  document.querySelector(".app-shell").scrollTop = state.scroll || 0;
+});
+
+function goBack(fallback) {
+  if (historyIndex > 0) history.back();
+  else goToScreen(fallback);
+}
+
 function goToScreen(name, opts = {}) {
+  rememberScreen(name);
   document.querySelectorAll(".screen").forEach((el) => {
     el.classList.toggle("active", el.id === `screen-${name}`);
   });
@@ -662,17 +695,14 @@ profileEl("glassReset").addEventListener("click", () => {
   applyGlass(GLASS_DEFAULT);
 });
 
-let screenBeforeProfile = "home";
 function askForPhoto(path) {
   todos.set("photo", path ? [] : [{ title: "Profilbild einrichten", text: "Damit dich alle erkennen", later: true, open: openProfile }]);
 }
 
 function openProfile() {
-  const current = document.querySelector(".screen.active").id.replace("screen-", "");
-  if (current !== "profile") screenBeforeProfile = current;
   goToScreen("profile");
 }
-profileEl("profileBack").addEventListener("click", () => goToScreen(screenBeforeProfile));
+profileEl("profileBack").addEventListener("click", () => goBack("home"));
 
 const profileButton = document.getElementById("profileButton");
 if (profileButton) profileButton.addEventListener("click", openProfile);
@@ -2189,7 +2219,8 @@ document.querySelectorAll("#mainNav .filter").forEach((b) => {
 document.querySelectorAll("[data-goto]").forEach((el) => {
   el.addEventListener("click", () => {
     if (el.dataset.gotoView) switchCostsView(el.dataset.gotoView);
-    goToScreen(el.dataset.goto);
+    if (el.classList.contains("back-button")) goBack(el.dataset.goto);
+    else goToScreen(el.dataset.goto);
   });
 });
 

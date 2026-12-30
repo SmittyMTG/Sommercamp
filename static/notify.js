@@ -107,7 +107,7 @@
   const open = (screen) => { if (document.getElementById(`screen-${screen}`)) goToScreen(screen); };
   navigator.serviceWorker?.addEventListener("message", (e) => open(e.data?.screen));
   const wanted = new URLSearchParams(location.search).get("screen");
-  if (wanted) { history.replaceState(null, "", "/"); open(wanted); }
+  if (wanted) { history.replaceState(history.state, "", "/"); open(wanted); }
 
   refresh().catch(() => {});
 })();

@@ -54,7 +54,7 @@ class Tool:
         return self.http.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}},
                               headers={"authorization": f"Bearer {self.key}", **(headers or {})})
 
-    def call(self, name, **args):
+    def call(self, name, /, **args):
         result = self.rpc("tools/call", {"name": name, "arguments": args}).json()["result"]
         text = result["content"][0]["text"]
         return f"Fehler: {text}" if result["isError"] else json.loads(text)
@@ -173,7 +173,7 @@ def test_beide_fassungen(tool):
     assert "2026-07-28" in tool.rpc("server/discover", meta, head("server/discover")).json()["result"]["supportedVersions"]
     tools = tool.rpc("tools/list", meta, head("tools/list")).json()["result"]["tools"]
     # Ohne readOnlyHint behandelt ChatGPT auch Lesen als Änderung
-    assert {t["name"] for t in tools if t["annotations"]["readOnlyHint"]} == {"get_overview", "list_events", "list_polls", "list_expenses"}
+    assert {t["name"] for t in tools if t["annotations"]["readOnlyHint"]} == {"get_overview", "list_events", "list_polls", "list_expenses", "get_history"}
     assert tool.rpc("tools/list", meta, head("tools/call")).json()["error"]["code"] == -32020
     assert tool.rpc("foo", meta, head("foo")).status_code == 404
 
@@ -209,10 +209,73 @@ def test_geld(tool):
     assert tool.call("record_payment", to="Tom")["euro"] == 20
 
 
+def as_user(tool, login, name):
+    """Dasselbe KI-Tool, aber mit dem Schlüssel einer anderen Person."""
+    tool.key = login(name).post("/api/assistants/key", json={"name": "Test"}).json()["key"]
+    return tool
+
+
+def test_ausgabe_aendern_und_loeschen(tool, login):
+    made = tool.call("add_expense", title="Pizza", amount=30, people=["Tom", "ich", "Lena"], fixed={"Tom": 20})
+    assert made["anteile"] == {"Tom": 20, "Mara": 5, "Lena": 5}
+    assert tool.call("list_expenses")["ausgaben"][0]["id"] == made["id"]
+    # Der feste Anteil bleibt, wenn nur die Summe anders ist
+    assert tool.call("update_expense", id=made["id"], amount=40)["anteile"] == {"Tom": 20, "Mara": 10, "Lena": 10}
+    assert tool.call("update_expense", id=made["id"], people=["ich", "Lena"])["anteile"] == {"Mara": 20, "Lena": 20}
+    assert "Mara hat" in tool.call("get_history")[0]["was"]
+    as_user(tool, login, "Tom")
+    assert "nur deine eigenen" in tool.call("update_expense", id=made["id"], amount=1)
+    assert "nur deine eigenen" in tool.call("delete_expense", id=made["id"])
+    as_user(tool, login, "Smitty")
+    assert tool.call("delete_expense", id=made["id"]) == {"geloescht": True}
+    assert "gibt es nicht" in tool.call("update_expense", id=made["id"], amount=1)
+
+
+def test_umfrage_nachtragen_beenden_loeschen(tool, login, sent):
+    answers = [{"text": "Ja", "voters": ["Tom", "ich"]}, {"text": "Nein"}]
+    poll = tool.call("import_poll", question="Zelt?", date="2026-05-01", answers=answers)
+    assert not sent and tool.call("list_polls")[0]["answers"][0]["voters"] == ["Mara", "Tom"]
+    as_user(tool, login, "Tom")
+    assert "Fehler" in tool.call("close_poll", id=poll["id"]) and "Fehler" in tool.call("delete_poll", id=poll["id"])
+    as_user(tool, login, "Mara")
+    assert tool.call("close_poll", id=poll["id"]) == {"beendet": True} and tool.call("list_polls") == []
+    assert tool.call("close_poll", id=poll["id"], closed=False) == {"beendet": False}
+    assert tool.call("delete_poll", id=poll["id"]) == {"geloescht": True}
+
+
+def test_eigenes_profil(tool, login):
+    mara = login("Mara")
+    assert tool.call("set_color", color="#12AB34") == {"farbe": "#12ab34"}
+    assert "Nur Admins" in tool.call("set_color", color="#12ab34", person="Tom")
+    assert "stimmt nicht" in tool.call("set_iban", iban="DE00 1234")
+    assert tool.call("set_iban", iban="DE89 3704 0044 0532 0130 00", name="Mara M") == {"hinterlegt": True}
+    # Die IBAN selbst geht nie an ein KI-Tool zurück
+    assert "0532" not in json.dumps([tool.call("get_overview"), tool.call("list_expenses"), tool.call("get_history")])
+    assert tool.call("set_notifications", money=False)["money"] is False
+    assert mara.get("/api/push").json()["kinds"]["money"] is False
+    tool.call("set_notifications", money=True)  # die Leute sind für alle Tests dieselben
+    tool.call("set_iban", iban="")
+
+
+def test_admin_werkzeuge(tool, login):
+    names = lambda: {t["name"] for t in tool.rpc("tools/list").json()["result"]["tools"]}
+    assert "rename_person" not in names() and tool.call("get_overview")["admin"] is False
+    # Auch wer den Namen des Werkzeugs kennt, kommt nicht weiter
+    assert "Nur Admins" in tool.call("rename_person", person="Tom", name="Tim")
+    as_user(tool, login, "Smitty")
+    assert "rename_person" in names() and tool.call("get_overview")["admin"] is True
+    assert tool.call("rename_person", person="Tom", name="Tim") == {"name": "Tim"}
+    tool.call("rename_person", person="Tim", name="Tom")  # die Leute sind für alle Tests dieselben
+
+
 @pytest.mark.parametrize("name,args,reason", [
     ("create_event", {"title": "X"}, "Es fehlt: start"), ("create_event", {"title": "X", "start": "gestern"}, "start"),
     ("create_event", {"title": "X", "start": "2027-02-05T20:00", "people": ["Bob"]}, "„Bob“ gibt es nicht"),
-    ("answer_event", {"id": 1, "coming": "ja"}, "falschen Typ"), ("add_expense", {"title": "X", "amount": -3, "people": ["alle"]}, "")])
+    ("answer_event", {"id": 1, "coming": "ja"}, "falschen Typ"), ("add_expense", {"title": "X", "amount": -3, "people": ["alle"]}, ""),
+    ("add_expense", {"title": "X", "amount": 3, "people": ["alle"], "fixed": {"Tom": "viel"}}, "Tom hat den falschen Typ"),
+    ("import_poll", {"question": "X", "date": "2026-05-01", "answers": ["Ja", "Nein"]}, "falschen Typ"),
+    ("import_poll", {"question": "X", "date": "2026-05-01", "answers": [{"voters": []}, {"text": "Ja"}]}, "Es fehlt: text"),
+    ("create_poll", {"question": "X", "answers": ["Ja", 3]}, "falschen Typ")])
 def test_verstaendliche_fehler(tool, name, args, reason):
     answer = tool.call(name, **args)
     assert isinstance(answer, str) and reason in answer
