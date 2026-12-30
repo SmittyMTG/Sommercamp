@@ -55,7 +55,7 @@ SERVER_START_TIME = int(dt.now().timestamp())
 
 
 def app_version() -> str:
-    files = [STATIC_DIR / "app.js", STATIC_DIR / "style.css", BASE_DIR / "templates" / "index.html"]
+    files = [STATIC_DIR / "app.js", STATIC_DIR / "glass.js", STATIC_DIR / "style.css", BASE_DIR / "templates" / "index.html"]
     parts = [str(int(f.stat().st_mtime)) for f in files if f.exists()]
     parts.append(str(SERVER_START_TIME))
     return "-".join(parts)
