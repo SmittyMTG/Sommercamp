@@ -143,3 +143,26 @@ def test_ausgabe_erklaert_was_fehlt(page):
     page.evaluate("modalForm.requestSubmit(); modalForm.requestSubmit()")
     page.wait_for_function("!modal.open")
     assert len([e for e in page.evaluate("api('/api/expenses')") if e["betreff"] == "Eis"]) == 2
+
+
+@pytest.mark.parametrize("agent, mobile", [
+    ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36", False),
+    ("Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36", True),
+])
+def test_installieren_und_meldungen_nur_am_handy(browser, page, agent, mobile):
+    context = browser.new_context(user_agent=agent, storage_state=page.context.storage_state())
+    try:
+        other = context.new_page()
+        with other.expect_response("**/api/push"):
+            other.goto(URL)
+        other.wait_for_selector("[data-todo=events]")
+        # Manche Browser bieten die Installation von sich aus an
+        other.evaluate("window.dispatchEvent(new Event('beforeinstallprompt'))")
+        other.wait_for_timeout(500)
+        for group in ("install", "notify"):
+            assert bool(other.locator(f"[data-todo={group}]").count()) == mobile, group
+        other.click("#mainNav [data-screen=more]")
+        for row in ("#installApp", "#moreNotify"):
+            assert other.is_visible(row) == mobile, row
+    finally:
+        context.close()

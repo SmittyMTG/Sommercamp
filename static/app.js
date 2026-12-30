@@ -2235,13 +2235,14 @@ document.querySelectorAll("[data-goto]").forEach((el) => {
 });
 
 /* ---------- Als App installieren ---------- */
-// Wo der Browser es erlaubt (Android, Chrome/Edge am PC), installiert ein Tipp
+// Nur am Handy, am PC reicht der Browser. Wo er es erlaubt (Android), installiert ein Tipp
 // direkt. iOS erlaubt das keiner Webseite, dort geht es nur über "Teilen": dann
 // erscheint eine Zeile mit genau den zwei Symbolen, die man antippen muss.
 const installButton = document.getElementById("installApp");
 const installDialog = document.getElementById("installDialog");
 // iPads geben sich als Mac aus, haben aber einen Touchscreen.
 const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const isMobile = isIos || /Android/.test(navigator.userAgent);
 const isInstalled = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const HINT_ICONS = {
   share: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.500M8 7l4-4 4 4M8 10.500H6.500A1.500 1.500 0 0 0 5 12v7a1.500 1.500 0 0 0 1.500 1.500h11A1.500 1.500 0 0 0 19 19v-7a1.500 1.500 0 0 0-1.500-1.500H16"/></svg>`,
@@ -2255,8 +2256,9 @@ function offerInstall(possible) {
     title: "App installieren", text: isIos ? "Nötig für Meldungen" : "Vollbild, ohne Browser", later: true, open: () => installButton.click(),
   }] : []);
 }
-offerInstall(!isInstalled && (isIos || /Android/.test(navigator.userAgent)));
+offerInstall(isMobile && !isInstalled);
 window.addEventListener("beforeinstallprompt", (e) => {
+  if (!isMobile) return;
   e.preventDefault();
   installPrompt = e;
   offerInstall(true);

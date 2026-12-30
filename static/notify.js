@@ -1,12 +1,14 @@
 /* Benachrichtigungen: Schalter für dieses Gerät und je Art (siehe push.py). Auf dem
    iPhone gibt es sie nur in der installierten App, dort führt der Schalter sonst zur
-   Installation. */
+   Installation. Am PC wird nichts davon angeboten. */
 (() => {
   const toggle = document.getElementById("notifyDevice");
   const note = document.getElementById("notifyNote");
   const kinds = document.getElementById("notifyKinds");
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const menuRow = document.getElementById("moreNotify");
   let key = "";
+  menuRow.classList.toggle("hidden", !isMobile);
 
   const send = (path, method, body) => fetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .then((r) => { if (!r.ok) throw new Error("Der Server hat das nicht angenommen."); return r.json(); });
@@ -63,10 +65,12 @@
     const sub = supported && Notification.permission === "granted" ? await subscription() : null;
     toggle.checked = !!sub;
     kinds.classList.toggle("off", !sub);
+    // Am PC nur, wenn hier schon eingeschaltet: sonst ließe es sich nicht mehr ausschalten.
+    menuRow.classList.toggle("hidden", !isMobile && !sub);
     // Anmeldung auffrischen, falls hier inzwischen jemand anderes angemeldet ist.
     if (sub) send("/api/push/devices", "POST", sub.toJSON()).catch(() => {});
     // Ohne Unterstützung (iPhone im Browser) steht stattdessen "App installieren" in der Liste
-    todos.set("notify", supported && !sub ? [{
+    todos.set("notify", isMobile && supported && !sub ? [{
       title: "Meldungen einschalten", text: "Termine, Umfragen und Geld", later: true,
       open: async () => {
         await set(true);
