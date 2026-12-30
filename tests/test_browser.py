@@ -227,12 +227,33 @@ def test_linse_ruht_am_handy_bei_reduzierter_bewegung(browser, page):
     try:
         phone = context.new_page()
         phone.goto(URL)
-        phone.wait_for_selector("#mainNav .lens")
+        phone.wait_for_selector("#mainNav .lens", state="attached")
         phone.evaluate("""() => { window.top_g = 0; const l = document.querySelector('#mainNav .lens');
             new MutationObserver(() => { top_g = Math.max(top_g, Number(l.style.getPropertyValue('--g'))); }).observe(l, { attributes: true }); }""")
         phone.tap("#mainNav [data-screen=costs]")
+        phone.wait_for_selector("#screen-costs.active")
         phone.wait_for_timeout(400)
-        assert phone.evaluate("document.querySelector('.screen.active').id") == "screen-costs"
         assert phone.evaluate("top_g") == 0
     finally:
         context.close()
+
+
+@pytest.mark.parametrize("hold", [0, 700])
+def test_linse_gleitet_von_home_zu_mehr(page, hold):
+    """Kurzer Klick und langes Halten, so wie an einem PC mit abgeschalteten Animationen."""
+    page.emulate_media(reduced_motion="reduce")
+    page.evaluate("""() => { window.path = []; const l = document.querySelector('#mainNav .lens');
+        const middle = () => { const b = l.getBoundingClientRect(); return b.x + b.width / 2; };
+        new MutationObserver(() => path.push(middle())).observe(l, { attributes: true }); }""")
+    center = lambda name: page.evaluate("(n) => { const b = document.querySelector(`#mainNav [data-screen=${n}]`).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }", name)
+    start, end = center("home")[0], center("more")[0]
+    page.mouse.move(*center("more"))
+    page.mouse.down()
+    page.wait_for_timeout(hold)
+    page.mouse.up()
+    page.wait_for_function("Number(document.querySelector('#mainNav .lens').style.getPropertyValue('--g')) === 0 && document.querySelector('#screen-more.active')")
+    path = page.evaluate("path")
+    between = [x for x in path if start + 20 < x < end - 20]
+    # Auf ausgelasteten Rechnern kommen nur wenige Bilder, ein Sprung hätte gar keins dazwischen
+    assert len(between) >= 2, "springt statt zu gleiten"
+    assert abs(path[-1] - end) < 2
