@@ -1,8 +1,11 @@
-/* Mehr > Claude verbinden: Adresse zum Kopieren und bestehende Verbindungen (siehe assistant.py) */
+/* Mehr > KI verbinden: Adresse, Schlüssel und bestehende Verbindungen (siehe assistant.py) */
 (() => {
   const list = document.getElementById("assistantList");
   const address = document.getElementById("assistantUrl");
-  const copy = document.getElementById("assistantCopy");
+  const screen = document.getElementById("screen-assistant");
+  const tabs = document.getElementById("assistantTabs");
+  const keyResult = document.getElementById("keyResult");
+  const keyValue = document.getElementById("keyValue");
 
   async function load() {
     const { url, connected } = await api("/api/assistants");
@@ -17,12 +20,33 @@
     await api(`/api/assistants/${id}`, "DELETE");
     await load();
   });
-  copy.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(address.value); } catch { address.select(); document.execCommand("copy"); }
+  screen.addEventListener("click", async (e) => {
+    const copy = e.target.closest("[data-copy]");
+    if (!copy) return;
+    const field = document.getElementById(copy.dataset.copy);
+    try { await navigator.clipboard.writeText(field.value); } catch { field.select(); document.execCommand("copy"); }
     copy.textContent = "Kopiert";
     setTimeout(() => { copy.textContent = "Kopieren"; }, 1600);
   });
-  const show = () => { if (document.getElementById("screen-assistant").classList.contains("active")) load().catch(() => {}); };
+  tabs.addEventListener("click", (e) => {
+    const chosen = e.target.closest("[data-ai]")?.dataset.ai;
+    if (!chosen) return;
+    tabs.querySelectorAll("[data-ai]").forEach((b) => b.classList.toggle("active", b.dataset.ai === chosen));
+    screen.querySelectorAll("[data-ai-panel]").forEach((p) => p.classList.toggle("hidden", p.dataset.aiPanel !== chosen));
+  });
+  document.getElementById("keyForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = document.getElementById("keyName");
+    try {
+      keyValue.value = (await api("/api/assistants/key", "POST", { name: name.value })).key;
+    } catch (err) { await showConfirm(err.message, "OK", "Kein Schlüssel erstellt"); return; }
+    keyResult.classList.remove("hidden");
+    name.value = "";
+    await load();
+  });
+  // Der Schlüssel bleibt nicht stehen, wenn man die Seite verlässt
+  document.addEventListener("screenchange", () => { if (!screen.classList.contains("active")) { keyValue.value = ""; keyResult.classList.add("hidden"); } });
+  const show = () => { if (screen.classList.contains("active")) load().catch(() => {}); };
   document.addEventListener("screenchange", show);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") show(); });
 })();

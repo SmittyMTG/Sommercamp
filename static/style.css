@@ -535,9 +535,9 @@ label.stepper{display:flex;color:var(--text)}label.stepper .switch{margin:0}
 input.user-color-input{width:38px;height:38px;padding:0;border-radius:99px;overflow:hidden;cursor:pointer;-webkit-appearance:none;appearance:none}
 .user-color-input::-webkit-color-swatch-wrapper{padding:0}.user-color-input::-webkit-color-swatch{border:0;border-radius:99px;box-shadow:inset 0 1.4px .7px rgba(255,255,255,.6),inset 0 0 0 1px rgba(255,255,255,.25)}
 
-/* Claude verbinden */
-.assistant-card{padding:18px;margin-bottom:14px}.assistant-card ol{margin:0 0 16px;padding-left:22px;display:grid;gap:9px;font-size:16px;font-weight:500}.assistant-card a{color:var(--me-color,var(--yellow));font-weight:700}.assistant-card li::marker{color:var(--me-color,var(--yellow));font-weight:800}
-.copy-row{display:flex;gap:9px}.copy-row input{min-width:0;font-size:16px}.copy-row .primary{flex:none;padding:0 18px}
+/* KI verbinden */
+.assistant-card{padding:18px;margin-bottom:14px}.assistant-card ol{margin:16px 0 0;padding-left:22px;display:grid;gap:9px;font-size:16px;font-weight:500}.assistant-card a{color:var(--me-color,var(--yellow));font-weight:700}.assistant-card li::marker{color:var(--me-color,var(--yellow));font-weight:800}
+.copy-row{display:flex;gap:9px}.copy-row input{min-width:0;font-size:16px}.copy-row button{flex:none;width:auto;padding:0 18px}#assistantTabs{margin-bottom:14px}.assistant-card p{margin:14px 0 0;color:var(--muted);font-size:15px}.assistant-card form,#keyResult{margin-top:14px}
 #assistantList small{display:block;font-weight:500;font-size:13px;color:var(--muted)}#assistantList .compact{margin-left:auto}
 .login-card .secondary{width:100%;margin-top:10px}
 .login-card,.login-card :is(button,input){font-family:Figtree,ui-sans-serif,system-ui,sans-serif}

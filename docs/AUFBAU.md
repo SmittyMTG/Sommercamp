@@ -1,0 +1,49 @@
+# Aufbau
+
+Ein einzelner FastAPI-Prozess liefert Seiten und Daten, SQLite speichert alles in `users.db` im
+Arbeitsverzeichnis. Es gibt keinen Build-Schritt: Was in `static/` liegt, geht so an den Browser.
+
+## Backend
+
+| Datei | Aufgabe |
+|---|---|
+| `main.py` | App, Seiten, Nutzer, Profilbilder, Ausgaben und Schulden |
+| `database.py` | Tabellen für Nutzer, Sitzungen, Ausgaben, Protokoll. Ergänzt fehlende Spalten beim Start |
+| `auth.py` | Anmeldung und Sitzungen per Cookie, `current_user` und Admin-Prüfung |
+| `events.py` | Termine, Zu- und Absagen, Erinnerung am Vorabend ab 18 Uhr |
+| `polls.py` | Umfragen, Stimmen, Erinnerung nach einem Tag |
+| `push.py` | Meldungen aufs Handy (Web Push), Geräte und Schalter je Art |
+| `reminders.py` | Hintergrund-Schleife, ruft alle fünf Minuten die Erinnerungen auf |
+| `assistant.py` | MCP-Server `/mcp` samt Anmeldung (OAuth), siehe [KI-VERBINDEN.md](KI-VERBINDEN.md) |
+
+Muster: Ein Modul hat Tabellen, einfache Funktionen (`create_event(db, me, data)`) und dünne Routen
+darüber. Die Funktionen prüfen Rechte und Eingaben selbst, deshalb können App und MCP-Server sie
+gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser kommen sie als `{"error": ...}` an.
+
+### Wichtig zu wissen
+
+- **Meldungen:** `push.notify(db, user_ids, art, titel, text, ansicht, tag)` ist der einzige Einstieg.
+  Arten: `money`, `event`, `poll`, `reminder`. Wer etwas selbst auslöst, bekommt keine Meldung.
+- **Zeiten:** Termine liegen als deutsche Ortszeit ohne Zeitzone in der Datenbank. Bei ganztägigen
+  Terminen ist das Ende der letzte Tag.
+- **Schulden:** `_compute_settlements` verrechnet Ketten. Schuldet Tom Mara und Mara Lena gleich viel,
+  zahlt Tom direkt an Lena.
+- **Haken für Kalender:** Funktionen in `events.listeners` bekommen nach jeder Änderung die ID des Termins.
+- **`APP_URL`:** Umgebungsvariable mit der eigenen Adresse, gebraucht für Push und OAuth.
+
+## Oberfläche
+
+`templates/index.html` enthält alle Ansichten als `<section class="screen">`. `data-goto="name"` öffnet
+`screen-name`, bei jedem Wechsel kommt das Ereignis `screenchange`.
+
+| Datei | Aufgabe |
+|---|---|
+| `static/app.js` | Grundgerüst: `api()`, Ansichten, Ausgaben, Profil, Nutzer, Dialoge |
+| `static/events.js` | Kalender und Termin auf Home |
+| `static/polls.js` | Umfragen |
+| `static/notify.js`, `static/sw.js` | Schalter für Meldungen, Service Worker |
+| `static/assistant.js` | Seite „KI verbinden“ |
+| `static/flow.js` | Diagramm „Wer zahlt wem“ (Canvas) |
+| `static/glass.js`, `static/edges.js` | Glas-Linse in Leisten, Lichtbrechung an Rändern |
+
+Offene Apps fragen `/api/version` ab und laden sich nach einem Deploy selbst neu.

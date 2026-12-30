@@ -1,0 +1,70 @@
+# KI-Tools verbinden
+
+Die App ist ein MCP-Server: `<Adresse der App>/mcp`, Streamable HTTP. Jede Person verbindet ihr Tool mit
+dem eigenen App-Konto und kann damit genau das, was sie in der App auch darf. In der App steht alles unter
+**Mehr, KI verbinden**.
+
+## Was womit geht
+
+Stand 30.12.2026, laut Hilfeseiten der Anbieter.
+
+| Tool | Geht? | So |
+|---|---|---|
+| Claude, Browser und Handy | ja, auch kostenlos | claude.ai, Einstellungen, Connectors, eigenen Connector hinzufügen. Danach auch in der Handy-App |
+| Claude Code | ja | `claude mcp add --transport http sommercamp <Adresse>`, dann in Claude Code `/mcp` und anmelden |
+| Codex (Programm, Terminal, Editor) | ja, für ChatGPT Plus und höher | Settings, MCP servers, Add server, Streamable HTTP. Oder siehe unten |
+| ChatGPT Business, Enterprise, Edu | ja, nur im Browser | chatgpt.com/plugins, Plus, „Add custom MCP server“, OAuth. Im Chat mit `@` auswählen |
+| ChatGPT Free, Go, Plus, Pro | unklar | OpenAI nennt für den vollen Umfang nur Business, Enterprise und Edu. Ausprobieren: Ist „Add custom MCP server“ da, geht es |
+| ChatGPT-App am Handy | nicht einrichtbar | OpenAI: „web only“. Ob ein im Browser angelegter Server am Handy nutzbar ist, steht nirgends |
+| Cursor, VS Code, eigene Skripte | ja, mit Schlüssel | Kopfzeile `Authorization: Bearer sc_...` |
+
+Codex im Terminal:
+
+```bash
+codex mcp add sommercamp --url <Adresse>
+codex mcp login sommercamp
+```
+
+## Richtig testen
+
+Lesen ist harmlos. Beim Schreiben bekommen alle Eingeladenen eine Meldung, deshalb zuerst nur mit dir selbst.
+
+1. **Verbinden** und mit dem App-Konto anmelden. Unter Mehr, KI verbinden steht das Tool jetzt in der Liste.
+2. **Lesen:** „Was steht bei mir in der Sommercamp-App an, und wem schulde ich was?“ Mit der App vergleichen.
+3. **Schreiben, nur für dich:** „Trag in Sommercamp morgen 18 Uhr ‚Test‘ ein, eingeladen bin nur ich.“ Der
+   Termin steht sofort im Kalender, niemand sonst bekommt etwas.
+4. **Aufräumen:** „Lösch den Termin wieder.“
+5. **Trennen** unter Mehr, KI verbinden. Dieselbe Frage muss jetzt scheitern.
+
+Erst danach etwas mit allen, zum Beispiel „Frag alle, wie viel sie fürs Essen ausgeben wollen“.
+
+Geht etwas nicht, zeigt der MCP Inspector jeden Schritt der Anmeldung (braucht Node):
+
+```bash
+npx @modelcontextprotocol/inspector@latest
+```
+
+Automatisch prüft `tests/test_assistant.py` die Anmeldung mit den Adressen von Claude, ChatGPT und Codex
+sowie alle Werkzeuge. Von Hand geprüft gegen die Vorschau: Codex 0.180.0 mit Anmeldung, Claude Code 2.1.358
+mit Schlüssel, die offizielle MCP-Bibliothek in beiden Fassungen.
+
+## Werkzeuge
+
+Lesen: `get_overview`, `list_events`, `list_polls`, `list_expenses`.
+Schreiben: `create_event`, `update_event`, `delete_event`, `answer_event`, `create_poll`, `vote`,
+`add_expense`, `record_payment`.
+
+Personen stehen mit Namen da, auch „alle“ und „ich“ gehen. Neues Werkzeug: Funktion in `assistant.py`,
+Eintrag in `TOOLS` mit `read=True` bei reinem Lesen. Ohne diese Angabe fragt ChatGPT jedes Mal nach.
+
+## Technik und Sicherheit
+
+- OAuth 2.1 mit PKCE, Tools melden sich selbst an (Dynamic Client Registration). Zugänge gelten eine
+  Stunde und erneuern sich, nach 90 Tagen ohne Nutzung ist Schluss.
+- Zugänge gehen nur an claude.ai, claude.com, chatgpt.com und Programme auf dem eigenen Rechner. Ein neuer
+  Webdienst muss in `APPS` in `assistant.py`. Diese Liste nie für beliebige Adressen öffnen, sonst kann
+  jemand mit einem echten Anmelde-Link fremde Konten übernehmen.
+- Schlüssel laufen nicht ab und enden erst mit „Trennen“. Gespeichert wird nur der Hash. ChatGPT im Browser
+  nimmt keine Schlüssel, nur die Anmeldung.
+- Taucht ein längst erneuerter Zugang wieder auf, wird die ganze Verbindung gesperrt.
+- Der Server spricht die MCP-Fassung 2026-07-28 und ältere mit `initialize`.

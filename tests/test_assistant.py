@@ -1,0 +1,218 @@
+"""Anmeldung und Werkzeuge des MCP-Servers, so wie Claude, ChatGPT und Codex ihn ansprechen."""
+import base64
+import hashlib
+import json
+import secrets
+from datetime import datetime, timedelta
+from urllib.parse import parse_qs, urlsplit
+
+import assistant
+import pytest
+
+BASE = "https://app.test"
+CLAUDE = "https://claude.ai/api/mcp/auth_callback"
+APPS = [
+    ("Claude", CLAUDE, "Claude"),
+    ("ChatGPT", "https://chatgpt.com/connector_platform_oauth_redirect", "ChatGPT"),
+    ("ChatGPT", "https://chatgpt.com/connector/oauth/abc123", "ChatGPT"),
+    ("Codex", "http://127.0.0.1:41234/callback/xyz", "Codex"),
+    ("Claude Code", "http://localhost:5555/callback", "Claude Code"),
+    ("Claude", "https://chatgpt.com/x", "ChatGPT"),  # Webdienste dürfen sich nicht umbenennen
+]
+
+
+class Tool:
+    """Ein KI-Tool, das sich wie ein echtes anmeldet und Werkzeuge aufruft."""
+    def __init__(self, http, name="Claude", uri=CLAUDE):
+        self.http, self.uri, self.key = http, uri, ""
+        self.client = http.post("/oauth/register", json={"client_name": name, "redirect_uris": [uri]}).json()["client_id"]
+        self.verifier = secrets.token_urlsafe(48)
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(self.verifier.encode()).digest()).rstrip(b"=").decode()
+        self.ask = {"client_id": self.client, "redirect_uri": uri, "response_type": "code", "code_challenge": challenge,
+                    "code_challenge_method": "S256", "state": 'a&b="<x>', "resource": BASE + "/mcp", "scope": "sommercamp"}
+
+    def consent(self, **form):
+        return self.http.post("/oauth/authorize", data={**self.ask, "decision": "yes", **form}, headers={"origin": BASE})
+
+    def code(self):
+        back = parse_qs(urlsplit(self.consent(username="Mara", password="test").headers["location"]).query)
+        assert back["state"] == [self.ask["state"]] and back["iss"] == [BASE]
+        return back["code"][0]
+
+    def token(self, **form):
+        return self.http.post("/oauth/token", data={"client_id": self.client, **form})
+
+    def redeem(self, code, verifier=None):
+        return self.token(grant_type="authorization_code", code=code, redirect_uri=self.uri, code_verifier=verifier or self.verifier)
+
+    def connect(self):
+        pair = self.redeem(self.code()).json()
+        self.key = pair["access_token"]
+        return pair
+
+    def rpc(self, method, params=None, headers=None):
+        return self.http.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}},
+                              headers={"authorization": f"Bearer {self.key}", **(headers or {})})
+
+    def call(self, name, **args):
+        result = self.rpc("tools/call", {"name": name, "arguments": args}).json()["result"]
+        text = result["content"][0]["text"]
+        return f"Fehler: {text}" if result["isError"] else json.loads(text)
+
+
+@pytest.fixture
+def tool(login):
+    tool = Tool(login())
+    tool.pair = tool.connect()
+    return tool
+
+
+# ---------- Anmeldung ----------
+
+def test_wegweiser(login):
+    http = login()
+    answer = http.post("/mcp", json={})
+    assert answer.status_code == 401
+    assert f"{BASE}/.well-known/oauth-protected-resource/mcp" in answer.headers["www-authenticate"]
+    assert http.get("/.well-known/oauth-protected-resource/mcp").json()["resource"] == BASE + "/mcp"
+    server = http.get("/.well-known/oauth-authorization-server").json()
+    # Ohne diese Angaben lehnen ChatGPT und Codex den Server ab
+    assert server["issuer"] == BASE and server["code_challenge_methods_supported"] == ["S256"]
+    assert server["registration_endpoint"] and server["authorization_response_iss_parameter_supported"] is True
+
+
+@pytest.mark.parametrize("name,uri,shown", APPS)
+def test_apps_verbinden_sich(login, name, uri, shown):
+    tool = Tool(login(), name, uri)
+    assert f"<h2>{shown} verbinden</h2>" in tool.http.get("/oauth/authorize", params=tool.ask).text
+    tool.connect()
+    assert tool.call("get_overview")["ich"] == "Mara"
+    assert [c["app"] for c in login("Mara").get("/api/assistants").json()["connected"]] == [shown]
+
+
+@pytest.mark.parametrize("uri", [
+    "https://evil.com/cb", "http://claude.ai/x", "https://claude.ai.evil.com/x", "https://claude.ai@evil.com/",
+    "javascript:alert(1)", "https://claude.ai:8443/x", "http://127.0.0.1.evil.com/", "http://192.168.1.5/cb"])
+def test_fremde_ziele_abgelehnt(login, uri):
+    assert login().post("/oauth/register", json={"redirect_uris": [uri]}).status_code == 400
+
+
+def test_anderer_port_auf_dem_eigenen_rechner(login):
+    tool = Tool(login(), "Codex", "http://127.0.0.1/callback")
+    tool.uri = tool.ask["redirect_uri"] = "http://127.0.0.1:50123/callback"
+    assert tool.connect()["access_token"]
+
+
+def test_zustimmungsseite_ist_sicher(login):
+    tool = Tool(login())
+    page = tool.http.get("/oauth/authorize", params=tool.ask)
+    assert "<x>" not in page.text and page.headers["x-frame-options"] == "DENY"
+    assert tool.http.get("/oauth/authorize", params=tool.ask | {"redirect_uri": "https://evil.com"}).status_code == 400
+    assert "error=invalid_request" in tool.http.get("/oauth/authorize", params=tool.ask | {"code_challenge": ""}).headers["location"]
+    assert tool.consent(username="Mara", password="falsch").status_code == 401
+    assert tool.consent().status_code == 401
+    assert "error=access_denied" in tool.consent(decision="no").headers["location"]
+    assert tool.http.post("/oauth/authorize", data=tool.ask, headers={"origin": "https://evil.com"}).status_code == 403
+
+
+def test_code_gilt_einmal_und_nur_mit_pkce(login):
+    tool = Tool(login())
+    assert tool.redeem(tool.code(), "x" * 50).status_code == 400
+    code = tool.code()
+    assert tool.redeem(code).status_code == 200
+    assert tool.redeem(code).status_code == 400
+
+
+def test_erneuern_und_diebstahlschutz(tool, db):
+    renew = lambda: tool.token(grant_type="refresh_token", refresh_token=tool.pair["refresh_token"])
+    tool.key = renew().json()["access_token"]
+    assert renew().status_code == 200  # Antwort verloren gegangen, zweiter Versuch
+    db.query(assistant.OAuthToken).filter(assistant.OAuthToken.replaced_at.isnot(None)).update({"replaced_at": datetime.utcnow() - timedelta(minutes=5)})
+    db.commit()
+    assert renew().status_code == 400
+    assert tool.rpc("ping").status_code == 401
+
+
+def test_zugang_laeuft_ab(tool, db):
+    db.query(assistant.OAuthToken).update({"created_at": datetime.utcnow() - timedelta(hours=2)})
+    db.commit()
+    assert tool.rpc("ping").status_code == 401
+
+
+def test_nur_die_eigene_verbindung_trennen(tool, login):
+    grant = login("Mara").get("/api/assistants").json()["connected"][0]["id"]
+    login("Tom").delete(f"/api/assistants/{grant}")
+    assert tool.rpc("ping").status_code == 200
+    login("Mara").delete(f"/api/assistants/{grant}")
+    assert tool.rpc("ping").status_code == 401
+
+
+def test_schluessel_fuer_andere_tools(tool, login, db):
+    tom = login("Tom")
+    tool.key = tom.post("/api/assistants/key", json={"name": " Cursor "}).json()["key"]
+    assert tool.call("get_overview")["ich"] == "Tom"
+    # Läuft nicht ab, auch nicht wenn jemand anderes sich neu verbindet
+    db.query(assistant.OAuthToken).update({"created_at": datetime.utcnow() - timedelta(days=200)})
+    db.commit()
+    Tool(login()).connect()
+    assert tool.rpc("ping").status_code == 200
+    [row] = tom.get("/api/assistants").json()["connected"]
+    assert row["app"] == "Cursor" and "key" not in row
+    tom.delete(f"/api/assistants/{row['id']}")
+    assert tool.rpc("ping").status_code == 401
+    assert login().post("/api/assistants/key", json={}).status_code == 401
+
+
+# ---------- Protokoll ----------
+
+def test_beide_fassungen(tool):
+    old = tool.rpc("initialize", {"protocolVersion": "2025-06-18"}).json()["result"]
+    assert old["protocolVersion"] == "2025-06-18"
+    meta = {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}}
+    head = lambda method: {"mcp-protocol-version": "2026-07-28", "mcp-method": method}
+    assert "2026-07-28" in tool.rpc("server/discover", meta, head("server/discover")).json()["result"]["supportedVersions"]
+    tools = tool.rpc("tools/list", meta, head("tools/list")).json()["result"]["tools"]
+    # Ohne readOnlyHint behandelt ChatGPT auch Lesen als Änderung
+    assert {t["name"] for t in tools if t["annotations"]["readOnlyHint"]} == {"get_overview", "list_events", "list_polls", "list_expenses"}
+    assert tool.rpc("tools/list", meta, head("tools/call")).json()["error"]["code"] == -32020
+    assert tool.rpc("foo", meta, head("foo")).status_code == 404
+
+
+@pytest.mark.parametrize("body", ["[]", '"x"', "[" * 60000, "1" * 200000, '{"jsonrpc":"2.0","id":1,"method":5}'])
+def test_unsinn(tool, body):
+    assert tool.http.post("/mcp", content=body, headers={"authorization": f"Bearer {tool.key}"}).status_code in (202, 400)
+
+
+# ---------- Werkzeuge ----------
+
+def test_termin(tool, sent):
+    event = tool.call("create_event", title="Kino", start="2027-02-05T20:00", people=["Tom", "smitty"])
+    assert sent == [("event", ["Smitty", "Tom"], "Kino", "Mara lädt dich ein: Fr, 5.2. um 20:00")]
+    tool.call("update_event", id=event["id"], start="2027-02-06T21:00")
+    [found] = tool.call("list_events", **{"from": "2027-02-01"})
+    assert (found["start"], found["end"]) == ("2027-02-06T21:00", "2027-02-06T23:00")
+    assert tool.call("delete_event", id=event["id"]) == {"geloescht": True}
+
+
+def test_umfrage(tool, sent):
+    poll = tool.call("create_poll", question="Budget?", answers=["50 €", "100 €"])
+    assert sent[0][0] == "poll"
+    assert "steht nicht zur Wahl" in tool.call("vote", id=poll["id"], answers=["7"])
+    tool.call("vote", id=poll["id"], answers=["100 €"])
+    assert tool.call("list_polls")[0]["answers"][1]["voters"] == ["Mara"]
+
+
+def test_geld(tool):
+    assert tool.call("add_expense", title="Pizza", amount=30, people=["Tom", "ich", "Lena"])["anteile"] == {"Tom": 10, "Mara": 10, "Lena": 10}
+    assert {(d["von"], d["euro"]) for d in tool.call("list_expenses")["offene_zahlungen"]} == {("Tom", 10), ("Lena", 10)}
+    tool.call("add_expense", title="Bier", amount=40, people=["Mara"], paid_by="Tom")
+    assert tool.call("record_payment", to="Tom")["euro"] == 20
+
+
+@pytest.mark.parametrize("name,args,reason", [
+    ("create_event", {"title": "X"}, "Es fehlt: start"), ("create_event", {"title": "X", "start": "gestern"}, "start"),
+    ("create_event", {"title": "X", "start": "2027-02-05T20:00", "people": ["Bob"]}, "„Bob“ gibt es nicht"),
+    ("answer_event", {"id": 1, "coming": "ja"}, "falschen Typ"), ("add_expense", {"title": "X", "amount": -3, "people": ["alle"]}, "")])
+def test_verstaendliche_fehler(tool, name, args, reason):
+    answer = tool.call(name, **args)
+    assert isinstance(answer, str) and reason in answer

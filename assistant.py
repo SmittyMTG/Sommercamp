@@ -1,4 +1,4 @@
-"""MCP-Server: Claude & Co. bedienen die App im Namen der angemeldeten Person.
+"""MCP-Server: Claude, ChatGPT und andere KI-Tools bedienen die App im Namen der angemeldeten Person.
 
 Zwei Teile: die Anmeldung (OAuth 2.1 mit PKCE, man bestätigt mit dem App-Konto) und
 der Endpunkt /mcp mit den Werkzeugen. Er spricht die Fassung 2026-07-28 (jede Anfrage
@@ -18,14 +18,14 @@ from urllib.parse import urlencode, urlsplit
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, RedirectResponse, Response
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Session
 
 import events
 import polls
 from auth import authenticate_user, current_user, get_current_user
-from database import Base, SessionLocal, User, get_db
+from database import Base, SessionLocal, User, _ensure_column, engine, get_db
 from push import BASE_URL
 
 RESOURCE = f"{BASE_URL}/mcp"
@@ -40,7 +40,10 @@ CODE_TTL = 300
 # Nur an diese Adressen geht je ein Zugang zurück. Sonst könnte jemand ein fremdes Ziel
 # anmelden und den anderen einen echten Anmelde-Link dafür unterschieben.
 APPS = {"claude.ai": "Claude", "claude.com": "Claude", "chatgpt.com": "ChatGPT"}
-LOOPBACK = {"localhost": "Claude Code", "127.0.0.1": "Claude Code"}
+LOOPBACK = ("localhost", "127.0.0.1")
+# client_id der selbst erstellten Schlüssel. Sie laufen nicht ab, nur "Trennen" beendet sie
+KEY = "schluessel"
+MAX_KEYS = 20
 
 router = APIRouter()
 _codes: dict[str, dict] = {}
@@ -51,6 +54,7 @@ class OAuthClient(Base):
     __tablename__ = "oauth_clients"
     id = Column(String(40), primary_key=True)
     redirect_uris = Column(Text, nullable=False)
+    app = Column(String(40), nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
 
@@ -67,6 +71,10 @@ class OAuthToken(Base):
     connected_at = Column(DateTime, nullable=False)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     replaced_at = Column(DateTime, nullable=True)
+
+
+Base.metadata.create_all(bind=engine, tables=[OAuthClient.__table__])
+_ensure_column("oauth_clients", "app", "TEXT")
 
 
 # ---------- Anmeldung ----------
@@ -86,7 +94,7 @@ def _app_name(uri: str) -> str | None:
         return None
     if parts.scheme == "https" and port in (None, 443):
         return APPS.get(host)
-    return LOOPBACK.get(host) if parts.scheme == "http" else None
+    return "Programm auf diesem Rechner" if parts.scheme == "http" and host in LOOPBACK else None
 
 
 def _same_uri(asked: str, registered: str) -> bool:
@@ -151,20 +159,24 @@ async def register(request: Request):
     if not isinstance(uris, list) or not 1 <= len(uris) <= 10 or not all(isinstance(u, str) and len(u) < 500 and _app_name(u) for u in uris):
         return _oauth_error("invalid_redirect_uri", "Diese Rücksprung-Adresse ist hier nicht erlaubt")
     uris = sorted(set(uris))
+    name = data.get("client_name")
+    name = " ".join(name.split())[:40] if isinstance(name, str) else ""
+    # Programme auf dem eigenen Rechner (Codex, Claude Code, ...) dürfen sich selbst benennen, denn der
+    # Zugang bleibt dort. Bei Webdiensten zählt nur die Adresse, sonst könnte sich jeder "Claude" nennen.
+    local = name if all(urlsplit(u).hostname in LOOPBACK for u in uris) else ""
     # Gleiche Adressen ergeben dieselbe Kennung, so wächst die Tabelle nicht mit jeder Verbindung
-    client_id = "sc-" + _hash("\n".join(uris))[:32]
+    client_id = "sc-" + _hash("\n".join([*uris, local] if local else uris))[:32]
 
     def save():
         with SessionLocal() as db:
             if not db.get(OAuthClient, client_id):
-                db.merge(OAuthClient(id=client_id, redirect_uris=json.dumps(uris)))
+                db.merge(OAuthClient(id=client_id, redirect_uris=json.dumps(uris), app=local or None))
                 db.commit()
     await run_in_threadpool(save)
-    name = data.get("client_name")
     return JSONResponse({
         "client_id": client_id,
         "client_id_issued_at": int(time.time()),
-        "client_name": name[:100] if isinstance(name, str) else "MCP",
+        "client_name": name or "MCP",
         "redirect_uris": uris,
         "grant_types": ["authorization_code", "refresh_token"],
         "response_types": ["code"],
@@ -192,7 +204,7 @@ def _check(db: Session, ask: dict) -> str | Response:
         return _back(uri, ask["state"], error="invalid_request", error_description="PKCE S256 fehlt")
     if ask["resource"].rstrip("/") not in ("", RESOURCE):
         return _back(uri, ask["state"], error="invalid_target")
-    return app
+    return client.app or app
 
 
 def _page(request: Request, ask: dict, app: str, username: str | None, error: str = "", status: int = 200):
@@ -249,7 +261,7 @@ def _authorize(request: Request, form: dict):
 
 def _issue(db: Session, user_id: int, client_id: str, app: str, grant: str | None = None, since: datetime | None = None) -> JSONResponse:
     access, refresh, now = secrets.token_urlsafe(32), secrets.token_urlsafe(32), datetime.utcnow()
-    db.query(OAuthToken).filter(OAuthToken.created_at < now - REFRESH_TTL).delete()
+    db.query(OAuthToken).filter(OAuthToken.created_at < now - REFRESH_TTL, OAuthToken.client_id != KEY).delete()
     db.query(OAuthToken).filter(OAuthToken.replaced_at < now - timedelta(days=7)).delete()
     db.add(OAuthToken(
         grant=grant or secrets.token_hex(16), client_id=client_id, user_id=user_id, app=app,
@@ -307,9 +319,27 @@ def revoke(token: str = Form(""), db: Session = Depends(get_db)):
 @router.get("/api/assistants")
 def assistants(me: User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.query(OAuthToken).filter(
-        OAuthToken.user_id == me.id, OAuthToken.replaced_at.is_(None), OAuthToken.created_at > datetime.utcnow() - REFRESH_TTL)
+        OAuthToken.user_id == me.id, OAuthToken.replaced_at.is_(None),
+        (OAuthToken.client_id == KEY) | (OAuthToken.created_at > datetime.utcnow() - REFRESH_TTL))
     found = {r.grant: {"id": r.grant, "app": r.app, "since": r.connected_at.isoformat() + "Z"} for r in rows}
     return {"url": RESOURCE, "connected": sorted(found.values(), key=lambda c: c["since"])}
+
+
+class NewKey(BaseModel):
+    name: str = Field("", max_length=40)
+
+
+@router.post("/api/assistants/key")
+def create_key(data: NewKey, me: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Fester Schlüssel für Tools, die keine Anmeldeseite öffnen können. Gespeichert wird nur sein Hash."""
+    if db.query(OAuthToken).filter(OAuthToken.user_id == me.id, OAuthToken.client_id == KEY).count() >= MAX_KEYS:
+        raise HTTPException(400, "Bitte zuerst einen alten Schlüssel trennen")
+    key, now = "sc_" + secrets.token_urlsafe(32), datetime.utcnow()
+    db.add(OAuthToken(
+        grant=secrets.token_hex(16), client_id=KEY, user_id=me.id, app=" ".join(data.name.split()) or "Schlüssel",
+        access_hash=_hash(key), refresh_hash=_hash(secrets.token_urlsafe(32)), connected_at=now, created_at=now))
+    db.commit()
+    return JSONResponse({"key": key}, headers={"Cache-Control": "no-store"})
 
 
 @router.delete("/api/assistants/{grant}")
@@ -564,7 +594,7 @@ def _user_for(header: str) -> int | None:
         return None
     with SessionLocal() as db:
         row = db.query(OAuthToken).filter(OAuthToken.access_hash == _hash(value.strip())).first()
-        if not row or row.created_at < datetime.utcnow() - ACCESS_TTL or not db.get(User, row.user_id):
+        if not row or (row.client_id != KEY and row.created_at < datetime.utcnow() - ACCESS_TTL) or not db.get(User, row.user_id):
             return None
         return row.user_id
 

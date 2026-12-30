@@ -229,3 +229,8 @@ __marimo__/
 # Schlüssel und Zugangsdaten, liegen nur auf dem Server
 *.pem
 secrets.json
+
+# Nur auf diesem Rechner: Server-Adressen, Vorschau-Daten, private Hinweise
+CLAUDE.local.md
+.deploy.env
+.dev/

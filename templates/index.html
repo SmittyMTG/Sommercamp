@@ -112,7 +112,7 @@
           <button type="button" class="list-card clickable menu-row hidden" id="installApp"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.500" y="2.500" width="11" height="19" rx="2.800"/><path d="M12 7v7M9 11.200l3 3 3-3M10.500 18.300h3"/></svg><span>App installieren</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></svg></button>
           <button type="button" class="list-card clickable menu-row" id="moreProfile"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.700 2 7.500 6"/></svg><span>Profil &amp; Passwort</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></svg></button>
           <button type="button" class="list-card clickable menu-row" data-goto="notify"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20.500a2.200 2.200 0 0 0 4 0"/></svg><span>Benachrichtigungen</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></svg></button>
-          <button type="button" class="list-card clickable menu-row" data-goto="assistant"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l1.900 5.100a2.500 2.500 0 0 0 1.500 1.500l5.100 1.900-5.100 1.900a2.500 2.500 0 0 0-1.500 1.500L12 20.500l-1.900-5.100a2.500 2.500 0 0 0-1.500-1.500L3.500 12l5.100-1.900a2.500 2.500 0 0 0 1.500-1.500z"/></svg><span>Claude verbinden</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></svg></button>
+          <button type="button" class="list-card clickable menu-row" data-goto="assistant"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l1.900 5.100a2.500 2.500 0 0 0 1.500 1.500l5.100 1.900-5.100 1.900a2.500 2.500 0 0 0-1.500 1.500L12 20.500l-1.900-5.100a2.500 2.500 0 0 0-1.500-1.500L3.500 12l5.100-1.900a2.500 2.500 0 0 0 1.500-1.500z"/></svg><span>KI verbinden</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></svg></button>
           <button type="button" class="list-card clickable menu-row" data-goto="display"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 8h9M18 8h2.500M3.500 16H6M11.500 16h9"/><circle cx="15.300" cy="8" r="2.700"/><circle cx="8.700" cy="16" r="2.700"/></svg><span>Darstellung</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></svg></button>
           <button type="button" class="list-card clickable menu-row hidden" id="moreUsers"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20c.6-3.700 3-5.500 6.500-5.500s5.900 1.800 6.500 5.500M15.500 5.300a3.500 3.500 0 0 1 0 6.400M18 14.900c2 .8 3.200 2.500 3.500 5.100"/></svg><span>Nutzer verwalten</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></svg></button>
           <button type="button" class="list-card clickable menu-row" data-goto="costs" data-goto-view="log"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 6.500h12M8.500 12h12M8.500 17.500h12M4 6.500h.01M4 12h.01M4 17.500h.01"/></svg><span>Log</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></svg></button>
@@ -185,11 +185,25 @@
       <section id="screen-assistant" class="screen">
         <div class="page-head">
           <button type="button" data-goto="more" class="back-button" aria-label="Zurück"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.500 7.500 12l7.500 7.500"/></svg></button>
-          <h2>Claude verbinden</h2>
+          <h2>KI verbinden</h2>
+        </div>
+        <div class="filter-row" id="assistantTabs">
+          <button type="button" class="filter active" data-ai="claude">Claude</button>
+          <button type="button" class="filter" data-ai="chatgpt">ChatGPT</button>
+          <button type="button" class="filter" data-ai="other">Andere</button>
         </div>
         <div class="card assistant-card">
-          <ol><li>Adresse kopieren</li><li><a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">Connectors in Claude</a> öffnen, eigenen Connector hinzufügen</li><li>Adresse einfügen und hier anmelden</li></ol>
-          <div class="copy-row"><input type="text" id="assistantUrl" readonly aria-label="Adresse"><button type="button" id="assistantCopy" class="primary compact">Kopieren</button></div>
+          <div class="copy-row"><input type="text" id="assistantUrl" readonly aria-label="Adresse"><button type="button" class="primary compact" data-copy="assistantUrl">Kopieren</button></div>
+          <ol data-ai-panel="claude"><li><a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">Connectors in Claude</a> öffnen, eigenen Connector hinzufügen</li><li>Adresse einfügen und hier anmelden</li></ol>
+          <div data-ai-panel="chatgpt" class="hidden">
+            <ol><li>Am Computer <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener">Plugins in ChatGPT</a> öffnen, Plus, „Add custom MCP server“</li><li>Adresse einfügen, OAuth wählen, hier anmelden</li><li>Im Chat mit @ auswählen</li></ol>
+            <p>Fehlt der Punkt in deinem Abo: Codex am Computer, Settings, MCP servers, Add server.</p>
+          </div>
+          <div data-ai-panel="other" class="hidden">
+            <ol><li>Adresse als MCP-Server eintragen (Streamable HTTP)</li><li>Anmelden, oder mit Schlüssel:</li></ol>
+            <form id="keyForm" class="copy-row"><input type="text" id="keyName" maxlength="40" placeholder="Name des Tools" aria-label="Name des Tools" autocomplete="off"><button type="submit" class="secondary compact">Schlüssel</button></form>
+            <div id="keyResult" class="hidden"><div class="copy-row"><input type="text" id="keyValue" readonly aria-label="Schlüssel"><button type="button" class="primary compact" data-copy="keyValue">Kopieren</button></div><p>Nur jetzt sichtbar. Wie ein Passwort behandeln.</p></div>
+          </div>
         </div>
         <div id="assistantList" class="card group hidden"></div>
       </section>

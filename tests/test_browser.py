@@ -1,0 +1,97 @@
+"""Einmal durch die Oberfläche klicken, im echten Browser. Nur mit tools/test.sh --alles."""
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+
+import pytest
+from conftest import ROOT
+from playwright.sync_api import sync_playwright
+
+pytestmark = pytest.mark.browser
+PORT = 8199
+URL = f"http://127.0.0.1:{PORT}"
+BROWSER = next((p for p in ("/usr/bin/brave", "/usr/bin/chromium", "/usr/bin/google-chrome-stable") if os.path.exists(p)), None)
+
+
+@pytest.fixture(scope="module")
+def server(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("vorschau")
+    env = os.environ | {"APP_URL": URL}
+    subprocess.run([sys.executable, str(ROOT / "tools/seed.py")], cwd=folder, env=env, check=True)
+    run = subprocess.Popen([sys.executable, "-m", "uvicorn", "main:app", "--app-dir", str(ROOT), "--port", str(PORT), "--log-level", "warning"], cwd=folder, env=env)
+    for _ in range(80):
+        try:
+            urllib.request.urlopen(URL + "/login")
+            break
+        except OSError:
+            time.sleep(0.1)
+    yield
+    run.terminate()
+    run.wait()
+
+
+@pytest.fixture(scope="module")
+def browser(server):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=BROWSER)
+        yield browser
+        browser.close()
+
+
+@pytest.fixture
+def page(browser):
+    context = browser.new_context(viewport={"width": 393, "height": 852}, permissions=["clipboard-read", "clipboard-write"])
+    page = context.new_page()
+    page.set_default_timeout(6000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(URL + "/login")
+    page.fill("[name=username]", "Mara")
+    page.fill("[name=password]", "test")
+    page.click("button[type=submit]")
+    page.wait_for_selector("#mainNav")
+    page.wait_for_timeout(800)
+    yield page
+    context.close()
+    assert not errors
+
+
+def test_alle_ansichten_passen_auf_kleine_handys(page):
+    page.set_viewport_size({"width": 320, "height": 640})
+    for screen in ("home", "calendar", "polls", "costs", "more"):
+        page.click(f"#mainNav [data-screen={screen}]")
+        page.wait_for_timeout(500)
+        assert page.evaluate("document.querySelector('.screen.active').id") == f"screen-{screen}"
+        assert not page.evaluate("(() => { const s = document.querySelector('.app-shell'); return s.scrollWidth > s.clientWidth })()"), screen
+
+
+def test_ausgabe_verwerfen_fragt_nach(page):
+    page.click("#homeAddExpense")
+    page.wait_for_timeout(700)
+    page.fill("#modalBody input >> nth=0", "Testkauf")
+    page.click("#modalCancel")
+    page.click("#confirmDialogOk")
+    page.wait_for_timeout(500)
+    assert not page.evaluate("modal.open")
+
+
+def test_ki_verbinden(page):
+    page.click("#mainNav [data-screen=more]")
+    page.click("[data-goto=assistant]")
+    page.wait_for_function("document.getElementById('assistantUrl').value")
+    assert page.input_value("#assistantUrl") == URL + "/mcp"
+    page.click("[data-copy=assistantUrl]")
+    page.wait_for_function("document.querySelector('[data-copy=assistantUrl]').textContent === 'Kopiert'")
+    page.click("#assistantTabs [data-ai=chatgpt]")
+    assert page.is_visible("[data-ai-panel=chatgpt]") and not page.is_visible("[data-ai-panel=claude]")
+    page.click("#assistantTabs [data-ai=other]")
+    page.fill("#keyName", "Cursor")
+    page.click("#keyForm button")
+    page.wait_for_selector("#keyResult", state="visible")
+    assert page.input_value("#keyValue").startswith("sc_")
+    assert "Cursor" in page.inner_text("#assistantList")
+    page.click("#assistantList button")
+    page.click("#confirmDialogOk")
+    page.wait_for_selector("#assistantList", state="hidden")

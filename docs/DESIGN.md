@@ -1,0 +1,33 @@
+# Aussehen
+
+Dunkles, flüssiges Glas wie bei Apple. Ruhig und erwachsen, nicht verspielt.
+
+## Regeln
+
+- Dunkler Hintergrund mit Wellen. Er bleibt scharf, unscharf wird er nur hinter Glas.
+- Jedes Bedienelement ist aus Glas: Karten, Knöpfe, Namenskarten, Antworten. Farbiges Glas läuft über den
+  Block „Farbiges Glas“ in `static/style.css` mit `--hue`, `--dye` und `--glow`.
+- Die Farbe der angemeldeten Person (`--me-color`) färbt Aktives.
+- Am Computer dieselbe Hochkant-Ansicht wie am Handy.
+- Icons sind Linien-SVGs der Klasse `ico`, keine Emojis.
+- Keine Erklärtexte. Ein Knopf sagt, was er tut.
+- Die untere Leiste bleibt beim Scrollen gleich groß, die Linse darin lässt sich ziehen.
+- Fotos zeigen, wo es welche gibt. Kein Kreis mit Anfangsbuchstaben auf Namenskarten.
+- Bewegungen kurz und federnd. „Bewegung reduzieren“ im System wird beachtet.
+- Bis 320 px Breite darf nichts seitlich überlaufen.
+
+Milchigkeit und Durchsicht stellt jeder unter Mehr, Darstellung ein. Startwerte: `--blur` und `--tint` in
+`style.css`, `GLASS_DEFAULT` im JavaScript.
+
+## Diagramm „Wer zahlt wem“
+
+Aufgeräumt statt gläsern: große Profilbilder mit farbigem Ring, ruhige Bänder mit Leuchten, Ring leuchtet
+beim Ankommen. Höchstens 30 Bilder pro Sekunde, Pause wenn es nicht zu sehen ist.
+
+## Schon verworfen
+
+- Fast schwarzer, leerer Hintergrund
+- Helles, buntes oder wackelndes Glas
+- Glaskacheln und Glasröhren im Diagramm
+- Leiste, die beim Scrollen schrumpft, und ein Strich unter dem aktiven Punkt
+- Breite Computer-Ansicht mit Seitenleiste
