@@ -17,6 +17,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css?v={{ static_version('style.css') }}">
   <title>Sommercamp 2026</title>
+  <script>
+    // Eigene Glas-Werte (Profil > Darstellung) vor dem ersten Zeichnen setzen
+    try { const g = JSON.parse(localStorage.getItem("glass")); if (g) { const s = document.documentElement.style; s.setProperty("--blur", g.milk * 0.24 + "px"); s.setProperty("--tint", 1 - g.clear / 100); } } catch {}
+  </script>
 </head>
 <body>
   <div class="backdrop" aria-hidden="true"></div>
@@ -123,6 +127,15 @@
             <p id="passwordError" class="error-text hidden"></p>
             <button type="submit" class="primary">Passwort speichern</button>
           </div></form>
+        </div>
+
+        <h3 class="home-section">Darstellung</h3>
+        <div class="card group">
+          <label class="slider-row"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500c3.500 4.200 6 7 6 10.500a6 6 0 0 1-12 0c0-3.500 2.500-6.300 6-10.500z"/></svg><span>Milchigkeit</span><output id="glassMilkOut"></output>
+            <input type="range" id="glassMilk" min="0" max="100"></label>
+          <label class="slider-row"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Transparenz</span><output id="glassClearOut"></output>
+            <input type="range" id="glassClear" min="0" max="100"></label>
+          <button type="button" id="glassReset" class="slider-reset">Zurücksetzen</button>
         </div>
 
         <a class="card group group-row clickable logout-row" href="/logout"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 4H6.100A1.600 1.600 0 0 0 4.500 5.600v12.800A1.600 1.600 0 0 0 6.100 20h8.400M10 12h10.500M16.500 8l4 4-4 4"/></svg><span>Abmelden</span></a>

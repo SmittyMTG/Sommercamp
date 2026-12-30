@@ -35,6 +35,23 @@ function updateUserLookupMaps(users) {
   });
 }
 
+// Fehlt eine Bilddatei auf dem Server, den üblichen Platzhalter zeigen statt des
+// kaputten Bildsymbols. "error" steigt nicht auf, daher in der Capture-Phase.
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement)) return;
+  if (img.id === "profileAvatarImg" || img.closest(".profile-photo")) {
+    img.classList.add("hidden");
+    img.nextElementSibling.classList.remove("hidden");
+  } else if (img.matches(".name-avatar")) {
+    const fallback = document.createElement("span");
+    fallback.className = "name-avatar name-avatar-fallback";
+    fallback.style.cssText = img.style.cssText;
+    fallback.textContent = "?";
+    img.replaceWith(fallback);
+  }
+}, true);
+
 /* ---------- Screen switching ---------- */
 function goToScreen(name, opts = {}) {
   document.querySelectorAll(".screen").forEach((el) => {
@@ -503,6 +520,41 @@ passwordFormEl.addEventListener("submit", async (e) => {
   setPasswordFold(false);
   showProfileNote("Passwort geändert.", true);
   appShellEl.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+/* Darstellung: Milchigkeit 0–100 = Weichzeichner 0–24 px, Transparenz 0–100 =
+   wie wenig Tönung im Glas ist. Gilt nur auf diesem Gerät. Die Standardwerte
+   entsprechen --blur und --tint in style.css, gelesen wird die Einstellung
+   schon im <head>, damit beim Laden nichts umspringt. */
+const GLASS_DEFAULT = { milk: 29, clear: 80 };
+function applyGlass({ milk, clear }) {
+  const style = document.documentElement.style;
+  style.setProperty("--blur", `${milk * 0.24}px`);
+  style.setProperty("--tint", 1 - clear / 100);
+  [["glassMilk", milk], ["glassClear", clear]].forEach(([id, value]) => {
+    profileEl(id).value = value;
+    profileEl(id).style.setProperty("--fill", `${value}%`);
+    profileEl(`${id}Out`).textContent = `${value} %`;
+  });
+}
+function savedGlass() {
+  try {
+    return { ...GLASS_DEFAULT, ...JSON.parse(localStorage.getItem("glass")) };
+  } catch (err) {
+    return GLASS_DEFAULT;
+  }
+}
+applyGlass(savedGlass());
+["glassMilk", "glassClear"].forEach((id) => {
+  profileEl(id).addEventListener("input", () => {
+    const glass = { milk: Number(profileEl("glassMilk").value), clear: Number(profileEl("glassClear").value) };
+    applyGlass(glass);
+    try { localStorage.setItem("glass", JSON.stringify(glass)); } catch (err) { /* privater Modus */ }
+  });
+});
+profileEl("glassReset").addEventListener("click", () => {
+  localStorage.removeItem("glass");
+  applyGlass(GLASS_DEFAULT);
 });
 
 let screenBeforeProfile = "home";
