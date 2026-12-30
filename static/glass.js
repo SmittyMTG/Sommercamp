@@ -1,6 +1,192 @@
 /* Liquid Glass: ziehbare Linse in der Tab-Leiste und ein knappes Nachgeben beim Drücken.
    Rein optisch und unabhängig von app.js — fällt die Datei aus, läuft alles weiter. */
 (() => {
+  /* Lichtbrechung der Linse. Zeichnet, solange sie angehoben ist, die ganze Leiste:
+     außerhalb der Linse die normale Beschriftung, innerhalb die gebrochene. Zum Rand
+     hin wird immer weiter innen abgetastet (bend), dadurch dehnt sich die Schrift
+     erst und klappt dann gespiegelt um. Jede Wellenlänge bricht etwas anders stark,
+     das ergibt die Regenbogensäume. WebGL statt SVG-Filter, weil Safari Filter auf
+     den Hintergrund nicht kann. Ohne WebGL bleibt die einfache Lupe aus DOM-Kopien. */
+  const PAD = 16;
+  const VERTEX = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
+  const FRAGMENT = `
+    precision highp float;
+    uniform sampler2D tex;
+    uniform vec2 size, center, halfSize;
+    uniform float dpr, g, speed;
+    uniform vec3 accent, base;
+    // Quadrat statt pow(): pow() mit negativer Basis ist in GLSL undefiniert (iPhone!)
+    float bell(float x) { return exp(-x * x); }
+    float ink(vec2 p) { return texture2D(tex, p / size).a; }
+    void main() {
+      vec2 p = vec2(gl_FragCoord.x, size.y * dpr - gl_FragCoord.y) / dpr;
+      vec2 v = p - center;
+      float r = min(halfSize.x, halfSize.y);
+      vec2 q = abs(v) - halfSize + r;
+      float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r;
+      vec2 n = normalize(max(q, vec2(1e-4))) * vec2(v.x < 0. ? -1. : 1., v.y < 0. ? -1. : 1.);
+      float inside = smoothstep(.6, -.6, d);
+      float depth = max(-d, 0.);
+
+      // An den runden Enden bricht es breit, an den geraden Kanten nur als schmaler
+      // Saum — sonst wäre die Beschriftung in der Linsenmitte nicht mehr lesbar.
+      float vertical = n.y * n.y;
+      float band = r * mix(.78, .2, vertical * vertical * vertical);
+      float edge = 1. - clamp(depth / band, 0., 1.);
+      float bend = edge * edge * band * 1.75 * g;
+      float spread = .42 + .5 * speed;
+      vec2 mid = center + v / (1. + .14 * g);
+      vec3 light = vec3(0.), total = vec3(0.);
+      for (int i = 0; i < 13; i++) {
+        float l = float(i) / 12.;
+        vec3 w = max(1. - abs(l - vec3(0., .5, 1.)) * 2., 0.);
+        light += w * ink(mid - n * bend * (1. + spread * (l - .5)));
+        total += w;
+      }
+      light /= total;
+      vec3 glyph = light * mix(accent, vec3(1.), edge * .6 * g);
+
+      float line = .2 + .8 * vertical;
+      vec3 rim = vec3(bell((depth - .9) / .8)) * .55 * line;
+      vec3 ring = vec3(bell((depth - 4.2) / 1.1), bell((depth - 4.9) / 1.1), bell((depth - 5.6) / 1.1)) * .34 * vertical * vertical * smoothstep(halfSize.x, halfSize.x * .25, abs(v.x));
+      float dark = bell((depth - 2.6) / 1.3) * .5 * line * g;
+
+      vec4 lens = mix(vec4(.031, .027, .047, 1.) * .94, vec4(1.) * .075, g);
+      lens = lens * (1. - dark) + vec4(0., 0., 0., dark);
+      vec3 add = glyph + (rim + ring) * g;
+      float a = clamp(max(add.r, max(add.g, add.b)), 0., 1.);
+      lens = vec4(min(add, 1.), a) + lens * (1. - a);
+
+      float o = ink(p);
+      vec4 outer = vec4(base * o, o);
+      float shade = exp(-max(d, 0.) / 5.) * .3 * g;
+      outer += vec4(0., 0., 0., shade) * (1. - outer.a);
+      gl_FragColor = mix(outer, lens, inside);
+    }`;
+
+  function rgb(color) {
+    const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    c.fillStyle = color;
+    c.fillRect(0, 0, 1, 1);
+    return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map((x) => x / 255);
+  }
+
+  function refraction(row, tabs) {
+    const canvas = document.createElement("canvas");
+    canvas.className = "lens-gl";
+    canvas.setAttribute("aria-hidden", "true");
+    const gl = canvas.getContext("webgl", { premultipliedAlpha: true, antialias: false });
+    if (!gl) return null;
+    let at = null;
+    let ready = false;
+    let width = 0, height = 0, dpr = 1;
+    let turn = 0;
+    let colors = "";
+
+    function setup() {
+      const program = gl.createProgram();
+      for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        gl.attachShader(program, shader);
+      }
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { console.warn("Linse:", gl.getProgramInfoLog(program)); return false; }
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const corner = gl.getAttribLocation(program, "a");
+      gl.enableVertexAttribArray(corner);
+      gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      colors = "";
+      at = new Proxy({}, { get: (c, k) => (c[k] ??= gl.getUniformLocation(program, k)) });
+      return true;
+    }
+    if (!setup()) return null;
+    // iOS wirft den Kontext im Hintergrund gern weg: bis er zurück ist, die DOM-Lupe zeigen.
+    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); ready = false; });
+    canvas.addEventListener("webglcontextrestored", () => { if (setup()) paint(); });
+    row.append(canvas);
+
+    // Beschriftung und Symbole als Deckkraft-Bild, deckungsgleich mit den echten Tabs.
+    async function paint() {
+      const mine = ++turn;
+      const box = row.getBoundingClientRect();
+      const scale = box.width / row.offsetWidth;
+      if (!scale) return;
+      const local = (b) => ({ x: (b.left - box.left) / scale - row.clientLeft + PAD, y: (b.top - box.top) / scale - row.clientTop + PAD, w: b.width / scale, h: b.height / scale });
+      const w = row.clientWidth + 2 * PAD, h = row.clientHeight + 2 * PAD;
+      const ratio = Math.min(3, devicePixelRatio || 1);
+      const sheet = document.createElement("canvas");
+      sheet.width = Math.round(w * ratio);
+      sheet.height = Math.round(h * ratio);
+      const ctx = sheet.getContext("2d");
+      ctx.scale(sheet.width / w, sheet.height / h);
+      ctx.fillStyle = "#fff";
+      const icons = [];
+      for (const tab of tabs) {
+        const walk = document.createTreeWalker(tab, NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) {
+          const node = walk.currentNode;
+          if (!node.data.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const b = local(range.getBoundingClientRect());
+          const css = getComputedStyle(node.parentElement);
+          ctx.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
+          const m = ctx.measureText(node.data.trim());
+          const up = m.fontBoundingBoxAscent, down = m.fontBoundingBoxDescent;
+          ctx.fillText(node.data.trim(), b.x, b.y + (b.h + up - down) / 2);
+        }
+        for (const svg of tab.querySelectorAll("svg")) {
+          const b = local(svg.getBoundingClientRect());
+          const css = getComputedStyle(svg);
+          const copy = svg.cloneNode(true);
+          const set = { xmlns: "http://www.w3.org/2000/svg", width: b.w * ratio, height: b.h * ratio, color: "#fff", fill: "none", stroke: "#fff", "stroke-width": css.strokeWidth, "stroke-linecap": "round", "stroke-linejoin": "round" };
+          Object.entries(set).forEach(([k, v]) => copy.setAttribute(k, v));
+          const img = new Image();
+          img.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`;
+          icons.push(img.decode().then(() => ctx.drawImage(img, b.x, b.y, b.w, b.h)));
+        }
+      }
+      try { await Promise.all(icons); } catch { return; }
+      if (mine !== turn || gl.isContextLost()) return;
+      width = w; height = h; dpr = sheet.width / w;
+      canvas.width = sheet.width;
+      canvas.height = sheet.height;
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
+      ready = true;
+    }
+
+    return {
+      paint,
+      // Zeichnet die Linse und meldet, ob das geklappt hat.
+      draw({ x, w, g, speed }) {
+        const on = ready && g > 0.004;
+        row.classList.toggle("live", on);
+        if (!on) return;
+        const now = getComputedStyle(row.querySelector(".lens-copy")).color;
+        if (now !== colors) { gl.uniform3fv(at.accent, rgb(now)); colors = now; }
+        gl.uniform3fv(at.base, [0.969, 0.969, 0.973]);
+        gl.uniform2f(at.size, width, height);
+        gl.uniform2f(at.center, x + PAD, height / 2);
+        gl.uniform2f(at.halfSize, w / 2, ((height - 2 * PAD - 8) / 2) * (1 + 0.17 * g));
+        gl.uniform1f(at.dpr, dpr);
+        gl.uniform1f(at.g, g);
+        gl.uniform1f(at.speed, speed);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      },
+    };
+  }
+
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
   // iOS wendet :active nur an, wenn irgendwo ein Touch-Listener hängt.
@@ -47,11 +233,12 @@
     lens.className = "lens";
     lens.setAttribute("aria-hidden", "true");
     const copy = `<div class="lens-copy">${tabs.map(() => "<span></span>").join("")}</div>`;
-    lens.innerHTML = `${copy}<div class="lens-rim cool">${copy}</div><div class="lens-rim warm">${copy}</div>`;
+    lens.innerHTML = copy;
     const copies = [...lens.querySelectorAll(".lens-copy")];
     copies.forEach((c) => [...c.children].forEach((s, i) => { s.innerHTML = tabs[i].innerHTML; }));
     row.append(lens);
     row.classList.add("has-lens");
+    const optics = refraction(row, tabs);
 
     // x = Mitte, w = Breite, g = wie weit die Linse angehoben ist (0..1); v* = Tempo.
     const s = { x: 0, w: 0, g: 0, vx: 0, vw: 0, vg: 0 };
@@ -65,19 +252,16 @@
 
     function draw() {
       const g = Math.max(0, Math.min(1, s.g));
-      const w = s.w + 14 * g;
-      const left = s.x - w / 2;
+      // Schnelle Bewegung zieht die Linse in die Länge und verstärkt den Farbbruch.
+      const speed = Math.min(1, Math.abs(s.vx) / 1100) * g;
+      const w = s.w + (16 + 16 * speed) * g;
       lens.style.setProperty("--g", g.toFixed(3));
       lens.style.width = `${w}px`;
-      lens.style.transform = `translateX(${left}px) scaleY(${1 + 0.16 * g})`;
-      // Kopie deckungsgleich über die echten Tabs legen, dann um die Linsenmitte
-      // vergrößern; am Rand gestaucht und je Farbe leicht versetzt.
-      const zoom = [1 + 0.13 * g, 1 - 0.16 * g, 1 - 0.24 * g];
-      const shift = [0, -2.5 * g, 2.5 * g];
-      copies.forEach((c, i) => {
-        const z = zoom[i];
-        c.style.transform = `translateX(${w / 2 - (s.x - boxes[0].l) * z + shift[i]}px) scale(${z},${z / (1 + 0.16 * g)})`;
-      });
+      lens.style.transform = `translateX(${s.x - w / 2}px) scaleY(${1 + 0.17 * g})`;
+      // Kopie deckungsgleich über die echten Tabs legen und um die Linsenmitte vergrößern.
+      const z = 1 + 0.14 * g;
+      copies[0].style.transform = `translateX(${w / 2 - (s.x - boxes[0].l) * z}px) scale(${z},${z / (1 + 0.17 * g)})`;
+      optics?.draw({ x: s.x, w, g, speed });
     }
 
     function tick(now) {
@@ -105,6 +289,7 @@
       if (!tabs[0].offsetWidth) return;
       boxes = tabs.map((t) => ({ t, l: t.offsetLeft, w: t.offsetWidth, c: t.offsetLeft + t.offsetWidth / 2 }));
       copies.forEach((c) => [...c.children].forEach((el, i) => { el.style.width = `${boxes[i].w}px`; }));
+      optics?.paint();
       const b = activeBox();
       if (!drag && !frame) { Object.assign(s, { x: b.c, w: b.w }); draw(); }
     }

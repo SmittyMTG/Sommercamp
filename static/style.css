@@ -8,7 +8,7 @@
   --field:rgba(0,0,0,.34);--veil:rgba(4,3,8,.55);
   --text:#f7f7f8;--muted:#aeabba;--yellow:#ffd400;--yellow2:#ffea70;
   --green:#4bd58d;--red:#ff7a7a;--blue:#72a7ff;--shadow:0 18px 50px rgba(0,0,0,.5);
-  /* Startwerte der Regler unter Profil > Darstellung (siehe GLASS in app.js):
+  /* Startwerte der Regler unter Mehr > Darstellung (siehe GLASS in app.js):
      --blur = Milchigkeit, --tint = Deckkraft der Tönung (1 - Transparenz) */
   --blur:7px;--tint:.2;
   --frost:blur(var(--blur)) saturate(165%) brightness(1.08);
@@ -290,9 +290,11 @@ dialog{border:none;padding:0;background:transparent;overflow:visible;width:min(6
   box-shadow:inset 0 0 0 1px rgba(255,255,255,calc(.05 + var(--g)*.2)),inset 0 2px 3px -1px rgba(255,255,255,calc(var(--g)*.5)),inset 0 -2px 3px -1px rgba(255,255,255,calc(var(--g)*.35)),0 4px 14px rgba(0,0,0,calc(var(--g)*.5))}
 .lens-copy{position:absolute;left:0;top:0;display:flex;height:100%;align-items:center;transform-origin:0 50%;color:var(--me-color,var(--yellow));white-space:nowrap}
 .lens-copy span{flex:none;text-align:center;font-weight:900}
-/* Farbsäume: gestauchte Kopien, nur am äußeren Rand der Linse sichtbar */
-.lens-rim{position:absolute;inset:0;opacity:var(--g);mix-blend-mode:screen;-webkit-mask-image:radial-gradient(closest-side,transparent 74%,#000 90%);mask-image:radial-gradient(closest-side,transparent 74%,#000 90%)}
-.lens-rim.cool .lens-copy{color:#38b6ff}.lens-rim.warm .lens-copy{color:#ff6a3c}
+/* Lichtbrechung (WebGL, siehe refraction() in glass.js): übernimmt die ganze
+   Beschriftung, solange die Linse angehoben ist. */
+.lens-gl{position:absolute;left:-16px;top:-16px;pointer-events:none;visibility:hidden}
+.has-lens.live .lens-gl{visibility:visible}.has-lens.live .lens{visibility:hidden}
+.filter-row.has-lens.live .filter{color:transparent}
 
 /* Lichtsaum als eigener Ring über der Karte. Ohne Masken-Unterstützung bleibt
    einfach der normale Rand. */
@@ -374,6 +376,7 @@ dialog[open] .modal-card{translate:0 0;animation:sheet-in .62s var(--spring)}
 .glass-button .ico{width:20px;height:20px}
 .page-head{display:flex;align-items:center;gap:8px;margin:2px 0 18px}
 .page-head h2{margin:0;font-size:24px;padding-bottom:7px}
+.page-lead{margin:-6px 2px 14px;font-size:14.5px}
 .back-button{display:flex;margin-left:-10px;padding:10px;background:none;border:none;color:var(--text);transition:scale .5s var(--spring)}.back-button:active{scale:.85}
 .back-button .ico{width:26px;height:26px}
 .profile-head{display:grid;justify-items:center;gap:13px;padding:24px 16px 20px}

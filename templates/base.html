@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="/static/style.css?v={{ static_version('style.css') }}">
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..900&display=swap" rel="stylesheet">
   <script>
-    // Eigene Glas-Werte (Profil > Darstellung) vor dem ersten Zeichnen setzen
+    // Eigene Glas-Werte (Mehr > Darstellung) vor dem ersten Zeichnen setzen
     try { const g = JSON.parse(localStorage.getItem("glass")); if (g) { const s = document.documentElement.style; s.setProperty("--blur", g.milk * 0.24 + "px"); s.setProperty("--tint", 1 - g.clear / 100); } } catch {}
   </script>
 </head>

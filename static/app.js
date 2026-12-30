@@ -72,15 +72,16 @@ function goToScreen(name, opts = {}) {
     const shell = document.querySelector(".app-shell");
     if (shell) shell.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
   }
+  const isSubpage = name === "profile" || name === "display";
   document.querySelectorAll("#mainNav .filter").forEach((b) => {
-    // Das Profil hat keinen eigenen Reiter, es gehört zu "Mehr".
-    b.classList.toggle("active", b.dataset.screen === (name === "profile" ? "more" : name));
+    // Unterseiten haben keinen eigenen Reiter, sie gehören zu "Mehr".
+    b.classList.toggle("active", b.dataset.screen === (isSubpage ? "more" : name));
   });
   // Nur für diese Sitzung gemerkt: ein Reload (z. B. nach einem Update) bleibt,
   // wo man war — frisch geöffnet startet die App dagegen immer auf Home.
   sessionStorage.setItem("screen", name);
   announceScreen();
-  document.querySelector(".topbar").classList.toggle("hidden", name === "profile");
+  document.querySelector(".topbar").classList.toggle("hidden", isSubpage);
   if (name === "home") loadHomeNews();
   if (name === "profile") renderProfile();
 }
