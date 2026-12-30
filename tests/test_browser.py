@@ -200,3 +200,23 @@ def test_iban_beim_bezahlen_kopieren(page):
     page.wait_for_function("document.querySelector('#accountList [data-copy-iban]').textContent === 'Kopiert'")
     assert page.evaluate("navigator.clipboard.readText()") == "DE89370400440532013000"
     assert not page.evaluate("(() => { const s = document.querySelector('.app-shell'); return s.scrollWidth > s.clientWidth })()")
+
+
+@pytest.mark.parametrize("motion", ["no-preference", "reduce"])
+def test_linse_mit_der_maus_ziehen(page, motion):
+    page.emulate_media(reduced_motion=motion)
+    lift = lambda: page.evaluate("Number(document.querySelector('#mainNav .lens').style.getPropertyValue('--g'))")
+    middle = lambda name: (lambda b: (b["x"] + b["width"] / 2, b["y"] + b["height"] / 2))(page.locator(f"#mainNav [data-screen={name}]").bounding_box())
+    page.mouse.move(*middle("home"))
+    page.mouse.down()
+    page.wait_for_function("Number(document.querySelector('#mainNav .lens').style.getPropertyValue('--g')) > .8")
+    page.mouse.move(*middle("costs"), steps=12)
+    page.wait_for_timeout(300)
+    assert lift() > .8
+    page.mouse.up()
+    page.wait_for_function("Number(document.querySelector('#mainNav .lens').style.getPropertyValue('--g')) === 0")
+    assert page.evaluate("document.querySelector('.screen.active').id") == "screen-costs"
+    # Ein einfacher Klick springt bei „Bewegung reduzieren“ weiterhin ohne Animation
+    page.click("#mainNav [data-screen=home]")
+    if motion == "reduce":
+        assert lift() == 0

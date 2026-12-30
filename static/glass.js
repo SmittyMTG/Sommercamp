@@ -283,7 +283,9 @@
     }
     function run() {
       if (!boxes.length) return;
-      if (calm.matches) { const b = activeBox(); Object.assign(s, { x: b.c, w: b.w, g: 0 }); draw(); return; }
+      // „Bewegung reduzieren“ (auch bei abgeschalteten Animationen am PC): Beim Tippen springt
+      // die Linse. Halten und Ziehen führt man selbst, da darf sie sich bewegen.
+      if (calm.matches && !frame && !drag?.moved && !drag?.held) { const b = activeBox(); Object.assign(s, { x: b.c, w: b.w, g: 0 }); draw(); return; }
       if (!frame) { before = performance.now(); frame = requestAnimationFrame(tick); }
     }
 
@@ -302,7 +304,8 @@
     };
     row.addEventListener("pointerdown", (e) => {
       if (e.button || !boxes.length) return;
-      drag = { id: e.pointerId, from: e.clientX, x: s.x, moved: false };
+      drag = { id: e.pointerId, from: e.clientX, x: s.x, moved: false, held: false };
+      drag.hold = setTimeout(() => { drag.held = true; run(); }, 180);
       run();
     });
     row.addEventListener("pointermove", (e) => {
@@ -317,6 +320,7 @@
     function release(e) {
       if (!drag || e.pointerId !== drag.id) return;
       const { moved, x } = drag;
+      clearTimeout(drag.hold);
       drag = null;
       if (moved && e.type === "pointerup") {
         const tab = nearest(x).t;

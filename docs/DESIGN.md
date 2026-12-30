@@ -15,7 +15,8 @@ Dunkles, flüssiges Glas wie bei Apple. Ruhig und erwachsen, nicht verspielt.
 - Keine Erklärtexte. Ein Knopf sagt, was er tut.
 - Die untere Leiste bleibt beim Scrollen gleich groß, die Linse darin lässt sich ziehen.
 - Fotos zeigen, wo es welche gibt. Kein Kreis mit Anfangsbuchstaben auf Namenskarten.
-- Bewegungen kurz und federnd. „Bewegung reduzieren“ im System wird beachtet.
+- Bewegungen kurz und federnd. „Bewegung reduzieren“ im System wird beachtet. Ausnahme: die Linse,
+  solange man sie selbst hält oder zieht, denn viele PCs melden das nur wegen abgeschalteter Animationen.
 - Bis 320 px Breite darf nichts seitlich überlaufen.
 
 Milchigkeit und Durchsicht stellt jeder unter Mehr, Darstellung ein. Startwerte: `--blur` und `--tint` in
