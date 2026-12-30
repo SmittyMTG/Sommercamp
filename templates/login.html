@@ -4,7 +4,7 @@
 <div class="card login-card">
         <h2>Login</h2>
         {% if request.query_params.get("error") %}
-            <div class="alert alert-danger">Invalid username or password</div>
+            <div class="alert alert-danger">Name oder Passwort stimmt nicht</div>
         {% endif %}
         <form method="post" action="/login">
             <div class="mb-3">

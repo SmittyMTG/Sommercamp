@@ -26,6 +26,7 @@ from database import (
     get_db,
 )
 from auth import login, logout, get_current_user, verify_password
+import assistant
 import events
 import polls
 import push
@@ -52,6 +53,7 @@ app = FastAPI(lifespan=lifespan)
 app.include_router(push.router)
 app.include_router(polls.router)
 app.include_router(events.router)
+app.include_router(assistant.router)
 
 
 # Die älteren Routen melden Fehler als {"error": …}, das Frontend liest beides so.
@@ -489,7 +491,10 @@ def get_my_activity(request: Request, db: Session = Depends(get_db)):
 def list_expenses(request: Request, db: Session = Depends(get_db)):
     if not get_current_user(request):
         return JSONResponse(status_code=401, content={"error": "unauthorized"})
+    return expense_rows(db)
 
+
+def expense_rows(db: Session) -> list[dict]:
     # Neben den Ausgaben (status="offen") erscheinen hier auch Tilgungseinträge
     # (Rückzahlungen, status="getilgt") — die entstehen direkt beim Melden einer
     # Zahlung (POST /api/expenses/settle) und sollen in derselben Liste sichtbar
@@ -683,7 +688,11 @@ def create_expense(
     username = get_current_user(request)
     if not username:
         return JSONResponse(status_code=401, content={"error": "unauthorized"})
+    return add_expense(db, username, payload)
 
+
+def add_expense(db: Session, username: str, payload: ExpenseCreate):
+    """Legt eine Ausgabe im Namen von username an (auch für assistant.py)."""
     validated = _validate_expense_payload(payload, db)
     if isinstance(validated, JSONResponse):
         return validated
@@ -1134,7 +1143,11 @@ def settle_expenses(
     username = get_current_user(request)
     if not username:
         return JSONResponse(status_code=401, content={"error": "unauthorized"})
+    return add_payment(db, username, payload)
 
+
+def add_payment(db: Session, username: str, payload: SettleRequest):
+    """Trägt eine Überweisung von username ein (auch für assistant.py)."""
     me = db.query(User).filter(User.username == username).first()
     creditor = db.query(User).filter(User.id == payload.to_id).first()
     if not me or not creditor:
