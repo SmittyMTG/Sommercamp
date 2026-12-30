@@ -12,7 +12,7 @@ import push  # noqa: E402
 from database import SessionLocal, User, pwd_context  # noqa: E402
 
 PEOPLE = [("Smitty", "admin", "#ffd400"), ("Henning", "user", "#6ea8ff"), ("Mara", "user", "#ff9f5a"),
-          ("Lena", "user", "#ff8ac6"), ("Tom", "user", "#4fd88f"), ("Felix", "user", "#c080ff")]
+          ("Lena", "user", "#ff8ac6"), ("Tom", "user", "#4fd88f")]
 EXPENSES = [("Smitty", "alle", 486.5, "Unterkunft Anzahlung"), ("Henning", "Smitty Henning Mara", 84.2, "Großeinkauf"),
             ("Mara", "alle", 132, "Grillabend"), ("Lena", "Henning Lena Tom", 57.9, "Tanken Hinfahrt"),
             ("Henning", "alle", 210, "Kanutour"), ("Smitty", "Smitty Mara", 38.4, "Pizza")]
