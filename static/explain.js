@@ -1,16 +1,20 @@
-/* Beispiel hinter "Wie kommt das zustande?": drei erfundene Leute, zwei Schulden, eine
-   Überweisung. Läuft von selbst durch, die Striche oben springen zu einem Schritt.
+/* Beispiel hinter "Wie kommt das zustande?": drei Leute aus der Gruppe, zwei erfundene
+   Schulden, eine Überweisung. Läuft von selbst durch, die Striche oben springen zu einem Schritt.
    Das Aussehen je Schritt steht im CSS unter [data-step]. */
 function startExplainExample(root) {
+  // Man selbst zahlt am Ende, die anderen beiden wechseln bei jedem Öffnen
+  const others = (cachedUsers || []).filter((u) => u.id !== cachedMe?.id).sort(() => Math.random() - 0.5);
+  const cast = cachedMe && others.length > 1 ? [cachedMe, others[0], others[1]] : [{ username: "Anna" }, { username: "Ben" }, { username: "Caro" }];
+  const [A, B, C] = cast.map((u) => (u.username.length > 12 ? `${u.username.slice(0, 11)}…` : u.username));
   const STEPS = [
-    ["Ben bezahlt die Pizza für Anna.", "Anna schuldet Ben 20 €.", ["−20 €", "+20 €", "0 €"]],
-    ["Caro bezahlt das Kino für Ben.", "Ben schuldet Caro 20 €.", ["−20 €", "0 €", "+20 €"]],
-    ["Ben bekommt 20 € und gibt 20 € weiter.", "Er reicht das Geld nur durch."],
-    ["Also zahlt Anna direkt an Caro.", "Obwohl die beiden nichts miteinander hatten."],
+    [`${B} bezahlt die Pizza für ${A}.`, `${A} schuldet ${B} 20 €.`, ["−20 €", "+20 €", "0 €"]],
+    [`${C} bezahlt das Kino für ${B}.`, `${B} schuldet ${C} 20 €.`, ["−20 €", "0 €", "+20 €"]],
+    [`${B} bekommt 20 € und gibt 20 € weiter.`, "Das Geld wird nur durchgereicht."],
+    [`Also zahlt ${A} direkt an ${C}.`, "Obwohl die beiden nichts miteinander hatten."],
     ["Eine Überweisung statt zwei.", "Für jeden kommt genau dasselbe heraus."],
   ];
   const TIME = 3600;
-  const PEOPLE = [["Anna", 48, 150, "#ff9f5a"], ["Ben", 160, 50, "#6ea8ff"], ["Caro", 272, 150, "#4fd88f"]];
+  const PEOPLE = [[A, 48, 150, "#ff9f5a"], [B, 160, 50, "#6ea8ff"], [C, 272, 150, "#4fd88f"]].map((p, i) => [p[0], p[1], p[2], cast[i].color || p[3], cast[i].avatar_path]);
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let step = 0;
   let timer = 0;
@@ -20,12 +24,14 @@ function startExplainExample(root) {
       <text x="${tx}" y="${ty}">${what ? `<tspan class="what" x="${tx}" dy="-15">${what}</tspan><tspan x="${tx}" dy="15">20 €</tspan>` : "20 €"}</text></g>`;
   root.innerHTML = `
     <div class="ex-steps">${STEPS.map((_, i) => `<button type="button" aria-label="Schritt ${i + 1}"><i></i></button>`).join("")}</div>
-    <svg class="ex-stage" viewBox="0 0 320 218" role="img" aria-label="Anna schuldet Ben 20 Euro, Ben schuldet Caro 20 Euro, also zahlt Anna direkt an Caro">
-      <defs><marker id="exHead" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1l7 4-7 4" fill="none" stroke="#fff" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+    <svg class="ex-stage" viewBox="0 0 320 218" role="img" aria-label="${escapeHtml(`${A} schuldet ${B} 20 Euro, ${B} schuldet ${C} 20 Euro, also zahlt ${A} direkt an ${C}`)}">
+      <defs><marker id="exHead" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1l7 4-7 4" fill="none" stroke="#fff" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></marker>
+        <clipPath id="exFace" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath></defs>
       ${arrow("one", 73, 128, 133, 74, 76, 92, "Pizza")}${arrow("two", 187, 74, 247, 128, 244, 92, "Kino")}${arrow("direct", 84, 150, 235, 150, 160, 141)}
-      ${PEOPLE.map(([name, x, y, color], i) => `<g class="ex-person p${i}" style="--c:${color}">
+      ${PEOPLE.map(([name, x, y, color, photo], i) => `<g class="ex-person p${i}" style="--c:${escapeHtml(color)}">
         <circle cx="${x}" cy="${y}" r="26"/><path transform="translate(${x - 14} ${y - 15}) scale(1.170)" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/>
-        <text x="${x}" y="${y + 43}">${name}</text><text class="sum" x="${x}" y="${y + 60}"></text></g>`).join("")}
+        ${photo ? `<image href="${escapeHtml(photo)}" x="${x - 24}" y="${y - 24}" width="48" height="48" preserveAspectRatio="xMidYMid slice" clip-path="url(#exFace)"/>` : ""}
+        <text x="${x}" y="${y + 43}">${escapeHtml(name)}</text><text class="sum" x="${x}" y="${y + 60}"></text></g>`).join("")}
       <g class="ex-coin"><circle r="11"/><text y="4.500">€</text></g>
     </svg>
     <p class="ex-text" aria-live="polite"><b></b><span></span></p>
