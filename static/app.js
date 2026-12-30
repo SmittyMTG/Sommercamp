@@ -56,13 +56,16 @@ function goToScreen(name, opts = {}) {
     if (shell) shell.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
   }
   document.querySelectorAll("#mainNav .filter").forEach((b) => {
-    b.classList.toggle("active", b.dataset.screen === name);
+    // Das Profil hat keinen eigenen Reiter, es gehört zu "Mehr".
+    b.classList.toggle("active", b.dataset.screen === (name === "profile" ? "more" : name));
   });
   // Nur für diese Sitzung gemerkt: ein Reload (z. B. nach einem Update) bleibt,
   // wo man war — frisch geöffnet startet die App dagegen immer auf Home.
   sessionStorage.setItem("screen", name);
   announceScreen();
+  document.querySelector(".topbar").classList.toggle("hidden", name === "profile");
   if (name === "home") loadHomeNews();
+  if (name === "profile") renderProfile();
 }
 
 // glass.js blendet daraufhin die sichtbaren Karten gestaffelt ein.
@@ -197,7 +200,6 @@ const modalTitle = document.getElementById("modalTitle");
 const modalEyebrow = document.getElementById("modalEyebrow");
 const modalBody = document.getElementById("modalBody");
 const modalSubmit = document.getElementById("modalSubmit");
-const modalCancel = document.getElementById("modalCancel");
 
 let modalSubmitHandler = null;
 
@@ -281,7 +283,6 @@ function openModal({ eyebrow, title, bodyHtml, onSubmit, submitLabel, danger }) 
   // Standardmäßig sichtbar — openEditExpenseModal blendet ihn für die reine
   // Ansehen-Ansicht (fremde Ausgabe) danach gezielt wieder aus.
   modalSubmit.classList.remove("hidden");
-  modalCancel.textContent = "Abbrechen";
 
   modal.showModal();
   const firstInput = modalBody.querySelector("input, textarea, select");
@@ -374,41 +375,6 @@ function applyAvatarToButton(avatarPath, color) {
   if (color) document.documentElement.style.setProperty("--me-color", color);
 }
 
-const PROFILE_ICONS = {
-  camera: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.600 7.500h2.900L9 5h6l1.500 2.500h2.900A1.600 1.600 0 0 1 21 9.100v8.800a1.600 1.600 0 0 1-1.600 1.600H4.600A1.600 1.600 0 0 1 3 17.900V9.100a1.600 1.600 0 0 1 1.600-1.600z"/><circle cx="12" cy="13" r="3.600"/></svg>`,
-  lock: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.500" y="10.500" width="15" height="10" rx="2.500"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3"/></svg>`,
-  chevron: `<svg class="ico fold-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.500 6.500 6.500L9 18.500"/></svg>`,
-};
-
-function profileModalBodyHtml(me) {
-  return `
-    <div class="profile-head" data-live-save>
-      <button type="button" id="profilePhoto" class="profile-photo" aria-label="Foto ändern">
-        <img class="${me.avatar_path ? "" : "hidden"}" src="${escapeHtml(me.avatar_path || "")}" alt="">
-        <span class="${me.avatar_path ? "hidden" : ""}">${escapeHtml(me.username.slice(0, 1).toUpperCase())}</span>
-      </button>
-      <div class="profile-name">${escapeHtml(me.username)}</div>
-      <button type="button" id="profilePhotoButton" class="secondary glass-button">${PROFILE_ICONS.camera}<span>Foto ändern</span></button>
-      <input type="file" id="profileAvatarFileInput" class="hidden" accept="image/png,image/jpeg,image/webp">
-    </div>
-    <div class="fold" id="passwordFold">
-      <button type="button" class="secondary glass-button fold-toggle" aria-expanded="false" aria-controls="passwordFields">${PROFILE_ICONS.lock}<span>Passwort ändern</span>${PROFILE_ICONS.chevron}</button>
-      <div class="fold-body" id="passwordFields" inert><div class="form-stack">
-        <label>Aktuelles Passwort
-          <input type="password" id="profileCurrentPasswordInput" autocomplete="current-password">
-        </label>
-        <label>Neues Passwort (mindestens 8 Zeichen)
-          <input type="password" id="profileNewPasswordInput" autocomplete="new-password">
-        </label>
-        <label>Neues Passwort wiederholen
-          <input type="password" id="profileNewPasswordConfirmInput" autocomplete="new-password">
-        </label>
-      </div></div>
-    </div>
-    <p class="profile-note hidden" role="status"></p>
-  `;
-}
-
 // Quadratisch zuschneiden und verkleinern, bevor es zum Server geht: Handyfotos
 // liegen sonst schnell über dessen 3-MB-Grenze. Kann der Browser das Bild nicht
 // lesen, geht das Original raus und der Server entscheidet.
@@ -427,90 +393,128 @@ async function shrinkAvatar(file) {
   }
 }
 
-async function openProfileModal() {
-  const { me } = await fetchUsersAndMe();
-  if (!me) return;
+const profileEl = (id) => document.getElementById(id);
+const profilePhotoEl = profileEl("profilePhoto");
+const passwordFormEl = profileEl("passwordFields");
 
-  const field = (id) => document.getElementById(id);
-  const note = (text, ok) => {
-    const el = modalBody.querySelector(".profile-note");
-    if (!el) return;
-    el.textContent = text;
-    el.classList.toggle("hidden", !text);
-    el.classList.toggle("success", !!ok);
-    el.classList.toggle("danger", !ok);
-  };
-  const setFold = (open) => {
-    field("passwordFold").classList.toggle("open", open);
-    field("passwordFields").inert = !open;
-    modalBody.querySelector(".fold-toggle").setAttribute("aria-expanded", String(open));
-    // Speichern braucht es nur fürs Passwort, das Foto speichert sofort.
-    modalSubmit.classList.toggle("hidden", !open);
-    modalCancel.textContent = open ? "Abbrechen" : "Fertig";
-  };
-
-  openModal({
-    title: "Dein Profil",
-    submitLabel: "Speichern",
-    bodyHtml: profileModalBodyHtml(me),
-    onSubmit: async () => {
-      if (!field("passwordFold").classList.contains("open")) return;
-      const inputs = ["profileCurrentPasswordInput", "profileNewPasswordInput", "profileNewPasswordConfirmInput"].map(field);
-      const [currentPassword, newPassword, newPasswordConfirm] = inputs.map((el) => el.value);
-      if (!currentPassword || !newPassword) return note("Bitte aktuelles und neues Passwort eingeben.");
-      if (newPassword !== newPasswordConfirm) return note("Die neuen Passwörter stimmen nicht überein.");
-      const res = await fetch("/api/me/password", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        return note(data.error || "Passwort konnte nicht geändert werden.");
-      }
-      inputs.forEach((el) => { el.value = ""; });
-      setFold(false);
-      note("Passwort geändert.", true);
-    },
-  });
-  setFold(false);
-
-  modalBody.querySelector(".fold-toggle").addEventListener("click", () => {
-    note("");
-    setFold(!field("passwordFold").classList.contains("open"));
-  });
-
-  const fileInput = field("profileAvatarFileInput");
-  [field("profilePhoto"), field("profilePhotoButton")].forEach((b) => b.addEventListener("click", () => fileInput.click()));
-  fileInput.addEventListener("change", async () => {
-    const file = fileInput.files[0];
-    if (!file) return;
-    const photo = field("profilePhoto");
-    note("");
-    photo.classList.add("busy");
-    try {
-      const formData = new FormData();
-      formData.append("file", await shrinkAvatar(file), "profilbild");
-      const res = await fetch("/api/me/avatar", { method: "POST", body: formData });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Foto konnte nicht gespeichert werden.");
-      photo.querySelector("img").src = data.avatar_path;
-      photo.querySelector("img").classList.remove("hidden");
-      photo.querySelector("span").classList.add("hidden");
-      applyAvatarToButton(data.avatar_path);
-      await fetchUsersAndMe();
-      note("Foto gespeichert.", true);
-    } catch (err) {
-      note(err instanceof TypeError ? "Keine Verbindung. Foto wurde nicht gespeichert." : err.message);
-    } finally {
-      photo.classList.remove("busy");
-      fileInput.value = "";
-    }
-  });
+function showProfileNote(text, ok) {
+  const el = profileEl("profileNote");
+  el.textContent = text;
+  el.classList.toggle("hidden", !text);
+  el.classList.toggle("success", !!ok);
+  el.classList.toggle("danger", !ok);
 }
 
+function setPasswordFold(open) {
+  profileEl("passwordFold").classList.toggle("open", open);
+  passwordFormEl.inert = !open;
+  passwordFormEl.reset();
+  profileEl("passwordError").classList.add("hidden");
+  document.querySelector(".fold-toggle").setAttribute("aria-expanded", String(open));
+}
+
+function showProfilePhoto(path, username) {
+  const img = profilePhotoEl.querySelector("img");
+  const letter = profilePhotoEl.querySelector("span");
+  if (path) img.src = path;
+  img.classList.toggle("hidden", !path);
+  letter.classList.toggle("hidden", !!path);
+  letter.textContent = username.slice(0, 1).toUpperCase();
+}
+
+async function renderProfile() {
+  showProfileNote("");
+  setPasswordFold(false);
+  const { me } = await fetchUsersAndMe();
+  if (!me) return;
+  profileEl("profileName").textContent = me.username;
+  profileEl("profileUsername").textContent = me.username;
+  if (me.color) profileEl("profileColor").value = me.color;
+  showProfilePhoto(me.avatar_path, me.username);
+}
+
+async function uploadProfilePhoto(file) {
+  showProfileNote("");
+  profilePhotoEl.classList.add("busy");
+  try {
+    const formData = new FormData();
+    formData.append("file", await shrinkAvatar(file), "profilbild");
+    const res = await fetch("/api/me/avatar", { method: "POST", body: formData });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Foto konnte nicht gespeichert werden.");
+    applyAvatarToButton(data.avatar_path);
+    const { me } = await fetchUsersAndMe();
+    showProfilePhoto(data.avatar_path, me.username);
+    showProfileNote("Foto gespeichert.", true);
+  } catch (err) {
+    showProfileNote(err instanceof TypeError ? "Keine Verbindung. Foto wurde nicht gespeichert." : err.message);
+  } finally {
+    profilePhotoEl.classList.remove("busy");
+  }
+}
+
+[profilePhotoEl, profileEl("profilePhotoButton")].forEach((b) => {
+  b.addEventListener("click", () => profileEl("profileAvatarFileInput").click());
+});
+profileEl("profileAvatarFileInput").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (file) uploadProfilePhoto(file).finally(() => { e.target.value = ""; });
+});
+
+profileEl("profileColor").addEventListener("change", async (e) => {
+  const { me } = await fetchUsersAndMe();
+  if (!me) return;
+  const res = await fetch(`/api/users/${me.id}/color`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ color: e.target.value }),
+  }).catch(() => null);
+  if (!res?.ok) {
+    e.target.value = me.color || "#ffd400";
+    showProfileNote("Farbe konnte nicht gespeichert werden.");
+    return;
+  }
+  document.documentElement.style.setProperty("--me-color", e.target.value);
+  await fetchUsersAndMe();
+  refreshAllCostsData();
+});
+
+document.querySelector(".fold-toggle").addEventListener("click", () => {
+  showProfileNote("");
+  setPasswordFold(passwordFormEl.inert);
+});
+passwordFormEl.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const { current, next, repeat } = Object.fromEntries(new FormData(passwordFormEl));
+  const fail = (text) => {
+    profileEl("passwordError").textContent = text;
+    profileEl("passwordError").classList.remove("hidden");
+  };
+  if (next !== repeat) return fail("Die neuen Passwörter stimmen nicht überein.");
+  const res = await fetch("/api/me/password", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ current_password: current, new_password: next }),
+  }).catch(() => null);
+  if (!res?.ok) {
+    const data = res ? await res.json().catch(() => ({})) : {};
+    return fail(data.error || "Passwort konnte nicht geändert werden.");
+  }
+  setPasswordFold(false);
+  showProfileNote("Passwort geändert.", true);
+  appShellEl.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+let screenBeforeProfile = "home";
+function openProfile() {
+  const current = document.querySelector(".screen.active").id.replace("screen-", "");
+  if (current !== "profile") screenBeforeProfile = current;
+  goToScreen("profile");
+}
+profileEl("profileBack").addEventListener("click", () => goToScreen(screenBeforeProfile));
+
 const profileButton = document.getElementById("profileButton");
-if (profileButton) profileButton.addEventListener("click", openProfileModal);
+if (profileButton) profileButton.addEventListener("click", openProfile);
 
 fetchUsersAndMe().then(({ me }) => {
   if (me) applyAvatarToButton(me.avatar_path, me.color);
@@ -2318,7 +2322,7 @@ fetchUsersAndMe().then(({ me }) => {
 });
 document.getElementById("homeDate").textContent = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
 document.getElementById("homeAddExpense").addEventListener("click", openAddExpenseModal);
-document.getElementById("moreProfile").addEventListener("click", openProfileModal);
+document.getElementById("moreProfile").addEventListener("click", openProfile);
 document.getElementById("moreUsers").addEventListener("click", openAdminUsersModal);
 document.querySelectorAll("#mainNav .filter").forEach((b) => {
   b.addEventListener("click", () => goToScreen(b.dataset.screen));

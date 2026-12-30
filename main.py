@@ -272,10 +272,11 @@ def update_user_color(user_id: int, request: Request, payload: UserColorUpdate, 
     username = get_current_user(request)
     if not username:
         return JSONResponse(status_code=401, content={"error": "unauthorized"})
-    if not _require_admin(db, username):
-        return JSONResponse(status_code=403, content={"error": "Nur Admins können Nutzerfarben ändern"})
-
     user = db.query(User).filter(User.id == user_id).first()
+    # Die eigene Farbe darf jede:r ändern (Profil), fremde nur Admins.
+    if not (user and user.username == username) and not _require_admin(db, username):
+        return JSONResponse(status_code=403, content={"error": "Nur Admins können fremde Nutzerfarben ändern"})
+
     if not user:
         return JSONResponse(status_code=404, content={"error": "not found"})
 
