@@ -270,11 +270,18 @@ dialog{border:none;padding:0;background:transparent;overflow:visible;width:min(6
 /* Deutlich schmalerer Seiten-Rand als der geerbte .card-Standard (20px) —
    das Diagramm soll möglichst viel der verfügbaren Breite nutzen, nicht an
    den Seiten von ungenutzter Fläche eingerahmt werden. */
-.money-flow-card{margin-bottom:16px;padding:16px 6px}
+.money-flow-card{margin-bottom:16px;padding:20px 6px}
 .money-flow-diagram{width:100%}
-.money-flow-diagram svg{display:block;width:100%;height:auto}
-.money-flow-node-amount{font-size:10px;fill:var(--muted)}
-.money-flow-edge-label{font-size:10px;font-weight:800;paint-order:stroke;stroke:rgba(6,5,12,.85);stroke-width:3px;stroke-linejoin:round}
+.money-flow-diagram svg{display:block;width:100%;height:auto;overflow:visible}
+.money-flow-diagram text{font-family:Outfit,Figtree,sans-serif}
+.money-flow-name{font-size:12.5px;font-weight:700;fill:#fff}
+.money-flow-node-amount{font-size:11.5px;font-weight:500;fill:rgba(255,255,255,.72);font-variant-numeric:tabular-nums}
+.money-flow-edge-label{font-size:11.5px;font-weight:700;fill:#fff;font-variant-numeric:tabular-nums;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
+.money-flow-band path{fill-opacity:1}
+.money-flow-rim,.money-flow-blue,.money-flow-red{fill:none;stroke-linecap:round}
+.money-flow-rim{stroke:rgba(255,255,255,.75);stroke-width:.9}.money-flow-rim.low{stroke:rgba(255,255,255,.32)}
+.money-flow-blue{stroke:#4fd8ff;stroke-width:1.6;stroke-opacity:.55;translate:0 1.4px}
+.money-flow-red{stroke:#ff6a4f;stroke-width:1.6;stroke-opacity:.5;translate:0 -1.3px}
 
 /* ============ Liquid Glass ============ */
 .backdrop{position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--bg) url("bg.svg") center/cover no-repeat}

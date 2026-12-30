@@ -36,14 +36,20 @@
       float bend = edge * edge * band * 1.75 * g;
       float spread = .42 + .5 * speed;
       vec2 mid = center + v / (1. + .14 * g);
-      vec3 light = vec3(0.), total = vec3(0.);
+      vec3 light = vec3(0.), direct = vec3(0.), total = vec3(0.);
+      float slight = edge * edge * band * .2 * g;
       for (int i = 0; i < 13; i++) {
         float l = float(i) / 12.;
         vec3 w = max(1. - abs(l - vec3(0., .5, 1.)) * 2., 0.);
         light += w * ink(mid - n * bend * (1. + spread * (l - .5)));
+        direct += w * ink(mix(mid, p, edge) - n * slight * (1. + 2.4 * (l - .5)));
         total += w;
       }
-      light /= total;
+      // Der starke Bruch zeigt am Rand nur, was weiter innen liegt. Was genau unter dem
+      // Rand steht, wäre damit nirgends zu sehen und würde beim langsamen Ziehen
+      // verschwinden. Deshalb scheint es dort zusätzlich fast gerade durch.
+      float through = smoothstep(.04, .4, edge) * g;
+      light = max(light / total * (1. - .6 * through * (1. - speed)), direct / total * through);
       vec3 glyph = light * mix(accent, vec3(1.), edge * .6 * g);
 
       float line = .2 + .8 * vertical;
@@ -255,15 +261,21 @@
     }
 
     function tick(now) {
-      const dt = Math.min(0.032, (now - before) / 1000 || 0.016);
+      // In Schritten von höchstens 8 ms rechnen: Bei 30 Bildern/s (Stromsparmodus)
+      // schaukelt sich die straffe Feder beim Ziehen sonst auf, bis die Linse wegfliegt.
+      const time = Math.min(0.064, (now - before) / 1000 || 0.016);
+      const steps = Math.ceil(time / 0.008);
+      const dt = time / steps;
       before = now;
       const goal = drag?.moved ? { c: drag.x, w: nearest(drag.x).w } : activeBox();
       const far = Math.abs(goal.c - s.x) > 3;
       const lift = drag || far ? 1 : 0;
       const step = (p, v, to, k, d) => { s[v] += (k * (to - s[p]) - d * s[v]) * dt; s[p] += s[v] * dt; };
-      step("x", "vx", goal.c, drag?.moved ? 900 : 260, drag?.moved ? 52 : 25);
-      step("w", "vw", goal.w, 260, 27);
-      step("g", "vg", lift, 340, 34);
+      for (let i = 0; i < steps; i++) {
+        step("x", "vx", goal.c, drag?.moved ? 900 : 260, drag?.moved ? 52 : 25);
+        step("w", "vw", goal.w, 260, 27);
+        step("g", "vg", lift, 340, 34);
+      }
       const still = !drag && Math.abs(goal.c - s.x) < 0.1 && Math.abs(goal.w - s.w) < 0.1 && s.g < 0.004 && Math.abs(s.vx) < 1;
       if (still) Object.assign(s, { x: goal.c, w: goal.w, g: 0, vx: 0, vw: 0, vg: 0 });
       draw();

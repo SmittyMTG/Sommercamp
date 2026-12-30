@@ -1539,9 +1539,9 @@ function buildMoneyFlowSvg(settlements) {
   const totalAmount = settlements.reduce((sum, s) => sum + s.amount, 0);
   if (totalAmount <= 0.005) return "";
 
-  const LABEL_W = 78;
-  const NODE_W = 10;
-  const MID_W = 150;
+  const LABEL_W = 88;
+  const NODE_W = 9;
+  const MID_W = 132;
   const GAP = 10;
   const TARGET_H = 210;
   const MARGIN_Y = 10;
@@ -1655,8 +1655,8 @@ function buildMoneyFlowSvg(settlements) {
   // darunter, damit sich beide nicht mehr überlappen — Mindestabstand
   // zwischen den Label-MITTELPUNKTEN daher entsprechend größer als die
   // Gesamthöhe von Pille+Lücke+Betrag (NODE_GROUP_H weiter unten).
-  const NODE_LABEL_MIN_GAP = 34;
-  const NODE_AVATAR_R = 5;
+  const NODE_LABEL_MIN_GAP = 38;
+  const NODE_AVATAR_R = 7;
   function nodeLabelCenters(nodes, positions) {
     const centers = nodes.map((n) => positions[n.id].y + positions[n.id].h / 2);
     for (let i = 1; i < centers.length; i++) {
@@ -1668,78 +1668,56 @@ function buildMoneyFlowSvg(settlements) {
   const leftLabelCenters = nodeLabelCenters(leftNodes, left.positions);
   const rightLabelCenters = nodeLabelCenters(rightNodes, right.positions);
 
-  // Grobe Breiten-Schätzung (kein echtes Text-Measuring im SVG-String
-  // verfügbar) — reicht, um die Pille passgenau um Avatar+Name zu legen statt
-  // eine großzügige Pauschalbreite anzunehmen.
-  function estimateNameWidth(name) {
-    return name.length * 6.0;
-  }
+  const NODE_NAME_H = 16;
+  const NODE_GROUP_H = NODE_NAME_H + 16;
 
-  const NODE_PILL_PAD_LEFT = 2;
-  const NODE_PILL_PAD_RIGHT = 6;
-  const NODE_PILL_GAP = 3;
-  const NODE_PILL_H = 14;
-  const NODE_PILL_TO_AMOUNT_GAP = 4;
-  const NODE_AMOUNT_FONT_SIZE = 10;
-  const NODE_AMOUNT_ROW_H = 12;
-  const NODE_GROUP_H = NODE_PILL_H + NODE_PILL_TO_AMOUNT_GAP + NODE_AMOUNT_ROW_H;
-
-  // Avatar+Name-Pille UND Betrag als ein gemeinsam vertikal zentrierter
-  // Wrapper (<g>) — genau wie nameTag() im übrigen UI (siehe .name-pill in
-  // style.css): Avatar (oder "?"-Platzhalter) immer LINKS vom Namen, Betrag
-  // mit festem Abstand darunter, an derselben Kante verankert. "side"
-  // bestimmt nur, ob die Pille von edgeX aus nach links (Schuldner-Spalte,
-  // Balken rechts) oder rechts (Gläubiger-Spalte, Balken links) wächst — die
-  // Avatar-vor-Name-Reihenfolge bleibt immer gleich. Eigene <clipPath> pro
-  // Vorkommen, da dieselbe Person sowohl links als auch rechts auftauchen kann.
+  // Bild und Name in einer Zeile, der Betrag darunter, beides zur Säule hin
+  // ausgerichtet. Eigene <clipPath> pro Vorkommen, da dieselbe Person sowohl links
+  // als auch rechts auftauchen kann.
   let clipIdCounter = 0;
   function nodeLabelGroupSvg(username, total, side, edgeX, groupCenterY) {
-    clipIdCounter += 1;
-    const clipId = `mf-avatar-clip-${clipIdCounter}`;
+    const clipId = `mf-avatar-clip-${(clipIdCounter += 1)}`;
     const color = USER_COLORS[username] || "#ffd400";
-    const avatarD = NODE_AVATAR_R * 2;
-    const nameWidth = estimateNameWidth(username);
-    const pillWidth = NODE_PILL_PAD_LEFT + avatarD + NODE_PILL_GAP + nameWidth + NODE_PILL_PAD_RIGHT;
-    const pillLeft = side === "left" ? edgeX - pillWidth : edgeX;
-
-    const groupTop = groupCenterY - NODE_GROUP_H / 2;
-    const pillTop = groupTop;
-    const pillCenterY = pillTop + NODE_PILL_H / 2;
-    const amountBaselineY = pillTop + NODE_PILL_H + NODE_PILL_TO_AMOUNT_GAP + NODE_AMOUNT_FONT_SIZE * 0.8;
-
-    const avatarCx = pillLeft + NODE_PILL_PAD_LEFT + NODE_AVATAR_R;
-    const textX = avatarCx + NODE_AVATAR_R + NODE_PILL_GAP;
-
+    const room = LABEL_W - 8 - 2 * NODE_AVATAR_R - 5;
+    let name = username;
+    while (name.length > 2 && flowTextWidth(name) > room) name = `${name.replace(/…$/, "").slice(0, -1)}…`;
+    const width = 2 * NODE_AVATAR_R + 5 + flowTextWidth(name);
+    const x = side === "left" ? edgeX - width : edgeX;
+    const cy = groupCenterY - NODE_GROUP_H / 2 + NODE_NAME_H / 2;
+    const cx = x + NODE_AVATAR_R;
+    const r = NODE_AVATAR_R;
     const avatarPath = USER_AVATARS[username];
-    // Der Platzhalter liegt immer darunter, falls die Bilddatei fehlt (siehe oben, "error").
-    const avatarSvg = `<circle cx="${avatarCx.toFixed(1)}" cy="${pillCenterY.toFixed(1)}" r="${NODE_AVATAR_R}" fill="rgba(8,6,14,.72)"/><text x="${avatarCx.toFixed(1)}" y="${pillCenterY.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${NODE_AVATAR_R}" font-weight="800" fill="#fff">${initial(username)}</text>`
-      + (avatarPath ? `<clipPath id="${clipId}"><circle cx="${avatarCx.toFixed(1)}" cy="${pillCenterY.toFixed(1)}" r="${NODE_AVATAR_R}"/></clipPath><image href="${avatarPath}" x="${(avatarCx - NODE_AVATAR_R).toFixed(1)}" y="${(pillCenterY - NODE_AVATAR_R).toFixed(1)}" width="${avatarD}" height="${avatarD}" clip-path="url(#${clipId})" preserveAspectRatio="xMidYMid slice"/>` : "");
-
-    const amountAnchor = side === "left" ? "end" : "start";
-
+    // Der Anfangsbuchstabe liegt immer darunter, falls die Bilddatei fehlt (siehe oben, "error").
+    const avatarSvg = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}"/><text x="${cx}" y="${cy + 0.3}" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="800" fill="#111">${initial(username)}</text>`
+      + (avatarPath ? `<clipPath id="${clipId}"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath><image href="${avatarPath}" x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" clip-path="url(#${clipId})" preserveAspectRatio="xMidYMid slice"/>` : "");
     return `
-      <g>
-        <rect x="${pillLeft.toFixed(1)}" y="${pillTop.toFixed(1)}" width="${pillWidth.toFixed(1)}" height="${NODE_PILL_H}" rx="${NODE_PILL_H / 2}" fill="${color}"/>
+      <g class="money-flow-node" data-side="${side}">
         ${avatarSvg}
-        <text x="${textX.toFixed(1)}" y="${(pillCenterY + 3.5).toFixed(1)}" text-anchor="start" font-size="10" font-weight="800" fill="#111" textLength="${nameWidth.toFixed(1)}" lengthAdjust="spacingAndGlyphs">${escapeHtml(username)}</text>
-        <text class="money-flow-node-amount" x="${edgeX.toFixed(1)}" y="${amountBaselineY.toFixed(1)}" text-anchor="${amountAnchor}">${formatEuro(total)}</text>
-      </g>
-    `;
+        <text class="money-flow-name" x="${x + 2 * r + 5}" y="${cy + 4}">${escapeHtml(name)}</text>
+        <text class="money-flow-node-amount" x="${edgeX}" y="${cy + 21}" text-anchor="${side === "left" ? "end" : "start"}">${formatEuro(total)}</text>
+      </g>`;
   }
+
+  // Säulen aus Glas: Farbe der Person, darauf ein heller Lichtstreifen
+  const pillarSvg = (x, y, h, color) => `
+    <g class="money-flow-pillar">
+      <rect x="${x}" y="${y}" width="${NODE_W}" height="${h}" rx="${Math.min(NODE_W, h) / 2}" fill="${color}" fill-opacity=".85"/>
+      <rect x="${x}" y="${y}" width="${NODE_W}" height="${h}" rx="${Math.min(NODE_W, h) / 2}" fill="url(#mf-gloss)"/>
+    </g>`;
 
   let nodesSvg = "";
   leftNodes.forEach((n, i) => {
     const pos = left.positions[n.id];
     const y = pos.y + leftOffset;
     const labelY = leftLabelCenters[i] + leftOffset;
-    nodesSvg += `<rect x="${LABEL_W}" y="${y.toFixed(1)}" width="${NODE_W}" height="${pos.h.toFixed(1)}" rx="2" fill="${colorOf[n.id]}"/>`;
+    nodesSvg += pillarSvg(LABEL_W, y, pos.h, colorOf[n.id]);
     nodesSvg += nodeLabelGroupSvg(n.name, n.total, "left", LABEL_W - 8, labelY);
   });
   rightNodes.forEach((n, i) => {
     const pos = right.positions[n.id];
     const y = pos.y + rightOffset;
     const labelY = rightLabelCenters[i] + rightOffset;
-    nodesSvg += `<rect x="${rightXStart.toFixed(1)}" y="${y.toFixed(1)}" width="${NODE_W}" height="${pos.h.toFixed(1)}" rx="2" fill="${colorOf[n.id]}"/>`;
+    nodesSvg += pillarSvg(rightXStart, y, pos.h, colorOf[n.id]);
     nodesSvg += nodeLabelGroupSvg(n.name, n.total, "right", VW - LABEL_W + 8, labelY);
   });
 
@@ -1775,23 +1753,30 @@ function buildMoneyFlowSvg(settlements) {
   // auf Anhieb erkennbar, wer zahlen muss. An der Startposition beim Schuldner
   // sind die Bänder eines Knotens durch die Stapel-Reihenfolge garantiert
   // überlappungsfrei (siehe y0Map).
+  // Der Betrag steht nur dort, wo jemand an mehrere zahlt; sonst wäre er derselbe
+  // wie unter dem Namen.
   let ribbonsSvg = "";
+  let gradientsSvg = "";
   const labelEntries = [];
   settlements
     .slice()
     .sort((a, b) => b.amount - a.amount)
-    .forEach((s) => {
+    .forEach((s, i) => {
       const thickness = Math.max(3, s.amount * scale);
-      const y0 = y0Map.get(s);
-      const y1 = y1Map.get(s);
-      const d = `M${leftXEnd},${y0.toFixed(1)} C${midX},${y0.toFixed(1)} ${midX},${y1.toFixed(1)} ${rightXStart},${y1.toFixed(1)} L${rightXStart},${(y1 + thickness).toFixed(1)} C${midX},${(y1 + thickness).toFixed(1)} ${midX},${(y0 + thickness).toFixed(1)} ${leftXEnd},${(y0 + thickness).toFixed(1)} Z`;
-      ribbonsSvg += `<path d="${d}" fill="${colorOf[s.from_id]}" opacity="0.62"><title>${escapeHtml(s.from)} → ${escapeHtml(s.to)}: ${formatEuro(s.amount)}</title></path>`;
+      const flow = { x0: leftXEnd, x1: rightXStart, y0: y0Map.get(s), y1: y1Map.get(s), h: thickness };
+      const d = flowRibbon(flow, 1);
+      gradientsSvg += `<linearGradient id="mf-band-${i}" gradientUnits="userSpaceOnUse" x1="${leftXEnd}" y1="0" x2="${rightXStart}" y2="0">
+        <stop offset="0" stop-color="${colorOf[s.from_id]}" stop-opacity=".62"/><stop offset=".5" stop-color="${colorOf[s.from_id]}" stop-opacity=".26"/><stop offset="1" stop-color="${colorOf[s.to_id]}" stop-opacity=".5"/></linearGradient>`;
+      // Kanten wie bei den Karten: heller Lichtsaum, daneben je ein Hauch Blau und Rot
+      ribbonsSvg += `<g class="money-flow-band" data-flow='${JSON.stringify(flow)}'><title>${escapeHtml(s.from)} → ${escapeHtml(s.to)}: ${formatEuro(s.amount)}</title>
+        <path data-part="fill" d="${d.fill}" fill="url(#mf-band-${i})"/>
+        <path data-part="fill" d="${d.fill}" fill="url(#mf-sheen)"/>
+        <path data-part="top" d="${d.top}" class="money-flow-blue"/><path data-part="bottom" d="${d.bottom}" class="money-flow-red"/>
+        <path data-part="top" d="${d.top}" class="money-flow-rim"/><path data-part="bottom" d="${d.bottom}" class="money-flow-rim low"/></g>`;
 
-      labelEntries.push({
-        y: y0 + thickness / 2 + 3,
-        text: `${formatEuro(s.amount)}`,
-        color: colorOf[s.from_id],
-      });
+      if (settlements.filter((o) => o.from_id === s.from_id).length > 1) {
+        labelEntries.push({ y: y0Map.get(s) + thickness / 2 + 3.5, text: formatEuro(s.amount) });
+      }
     });
 
   // Bei sehr kleinen Beträgen (Band nur 3px dick) reicht die eigene Stapel-
@@ -1807,7 +1792,7 @@ function buildMoneyFlowSvg(settlements) {
   const labelsSvg = labelEntries
     .map(
       (l) =>
-        `<text class="money-flow-edge-label" x="${(leftXEnd + 6).toFixed(1)}" y="${l.y.toFixed(1)}" text-anchor="start" fill="${l.color}">${l.text}</text>`
+        `<text class="money-flow-edge-label" x="${(leftXEnd + 8).toFixed(1)}" y="${l.y.toFixed(1)}">${l.text}</text>`
     )
     .join("");
 
@@ -1821,14 +1806,81 @@ function buildMoneyFlowSvg(settlements) {
     maxLabelY + MARGIN_Y,
     maxNodeLabelY + NODE_GROUP_H / 2 + MARGIN_Y
   );
-  return `<svg viewBox="0 0 ${VW.toFixed(1)} ${fullH.toFixed(1)}" xmlns="http://www.w3.org/2000/svg">${ribbonsSvg}${nodesSvg}${labelsSvg}</svg>`;
+  const defs = `<defs>${gradientsSvg}
+    <linearGradient id="mf-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".3" stop-color="#fff" stop-opacity=".04"/><stop offset=".75" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".14"/></linearGradient>
+    <linearGradient id="mf-gloss" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".3" stop-color="#fff" stop-opacity=".6"/><stop offset=".6" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient></defs>`;
+  return `<svg viewBox="0 0 ${VW.toFixed(1)} ${fullH.toFixed(1)}" xmlns="http://www.w3.org/2000/svg">${defs}${ribbonsSvg}${nodesSvg}${labelsSvg}</svg>`;
 }
+
+// Echte Textbreite in der Schrift des Diagramms
+const flowPen = document.createElement("canvas").getContext("2d");
+function flowTextWidth(text) {
+  flowPen.font = "700 12.5px Outfit, Figtree, sans-serif";
+  return flowPen.measureText(text).width;
+}
+
+// Band zwischen zwei Säulen, von links bis zum Anteil t (0..1) gezeichnet. Die
+// Kurven werden dafür an der Stelle t geteilt (de Casteljau).
+function flowRibbon({ x0, x1, y0, y1, h }, t) {
+  const mx = (x0 + x1) / 2;
+  const mix = (a, b) => a + (b - a) * t;
+  const part = (dy) => {
+    const p = [[x0, y0 + dy], [mx, y0 + dy], [mx, y1 + dy], [x1, y1 + dy]];
+    const step = (l) => l.slice(1).map((q, i) => [mix(l[i][0], q[0]), mix(l[i][1], q[1])]);
+    const a = step(p), b = step(a), c = step(b);
+    return [p[0], a[0], b[0], c[0]].map((q) => q.map((v) => v.toFixed(2)).join(","));
+  };
+  const [a0, a1, a2, a3] = part(0);
+  const [b0, b1, b2, b3] = part(h);
+  return {
+    fill: `M${a0} C${a1} ${a2} ${a3} L${b3} C${b2} ${b1} ${b0} Z`,
+    top: `M${a0} C${a1} ${a2} ${a3}`,
+    bottom: `M${b0} C${b1} ${b2} ${b3}`,
+  };
+}
+
+// Auftritt: Säulen links wachsen, das Geld fließt nach rechts, dann kommen die
+// Empfänger und Beträge dazu.
+let flowRun = 0;
+function playMoneyFlow() {
+  const svg = moneyFlowDiagramEl?.querySelector("svg");
+  if (!svg || !svg.getBoundingClientRect().width || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  const run = (flowRun += 1);
+  const bands = [...svg.querySelectorAll(".money-flow-band")].map((g) => ({ flow: JSON.parse(g.dataset.flow), parts: [...g.querySelectorAll("[data-part]")] }));
+  const middle = svg.viewBox.baseVal.width / 2;
+  const show = (el, delay, from) => el.animate({ opacity: [0, 1], transform: [from, "none"] }, { duration: 620, delay, easing: "cubic-bezier(.2,.9,.25,1)", fill: "backwards" });
+  svg.querySelectorAll(".money-flow-pillar").forEach((el) => {
+    const right = el.getBBox().x > middle;
+    el.style.transformBox = "fill-box";
+    el.style.transformOrigin = "50% 50%";
+    show(el, right ? 620 : 60, "scaleY(.2)");
+  });
+  svg.querySelectorAll(".money-flow-node").forEach((el, i) => show(el, (el.dataset.side === "right" ? 760 : 80) + i * 40, `translateX(${el.dataset.side === "right" ? 12 : -12}px)`));
+  svg.querySelectorAll(".money-flow-edge-label").forEach((el, i) => show(el, 700 + i * 60, "translateX(-8px)"));
+  const start = performance.now();
+  const draw = (now) => {
+    if (run !== flowRun || !svg.isConnected) return;
+    let busy = false;
+    bands.forEach(({ flow, parts }, i) => {
+      const raw = Math.max(0, Math.min(1, (now - start - 180 - i * 90) / 950));
+      const t = 1 - (1 - raw) ** 3;
+      if (raw < 1) busy = true;
+      const d = flowRibbon(flow, Math.max(0.0001, t));
+      parts.forEach((p) => { p.setAttribute("d", d[p.dataset.part]); p.style.opacity = raw ? "" : 0; });
+    });
+    if (busy) requestAnimationFrame(draw);
+  };
+  draw(start);
+}
+document.addEventListener("screenchange", playMoneyFlow);
 
 function renderMoneyFlowDiagram(settlements) {
   if (!moneyFlowCardEl || !moneyFlowDiagramEl) return;
   const svg = buildMoneyFlowSvg(settlements);
   moneyFlowCardEl.classList.toggle("hidden", !svg);
-  if (svg) moneyFlowDiagramEl.innerHTML = svg;
+  if (!svg) return;
+  moneyFlowDiagramEl.innerHTML = svg;
+  playMoneyFlow();
 }
 
 /* ---------- Kosten: Offene Zahlungen ---------- */
