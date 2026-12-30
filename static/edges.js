@@ -9,19 +9,21 @@
   const bar = document.querySelector(".tabbar");
   if (!shell || !content) return;
 
-  const ART = { w: 1000, h: 1800 }; // Maße von bg.svg
+  // Querformat zeigt bg-wide.svg: dasselbe Bild, nur breit gezogen. Die Textur passt
+  // für beide, es ändern sich nur die Maße.
+  const wide = matchMedia("(min-aspect-ratio:1/1)");
   const TEX = { w: 1024, h: 2048 }; // Zweierpotenzen, sonst gibt es in WebGL 1 keine Mipmaps
   const FRAGMENT = `
     precision highp float;
     uniform sampler2D art;
-    uniform vec2 origin, screen, center, halfSize;
+    uniform vec2 size, origin, screen, center, halfSize;
     uniform float height, dpr, radius, blur, alpha, inner;
     vec2 uv(vec2 p) {
-      float s = max(screen.x / ${ART.w}., screen.y / ${ART.h}.);
-      return (p - screen * .5) / (s * vec2(${ART.w}., ${ART.h}.)) + .5;
+      float s = max(screen.x / size.x, screen.y / size.y);
+      return (p - screen * .5) / (s * size) + .5;
     }
     vec3 frosted(vec2 p) {
-      float s = max(screen.x / ${ART.w}., screen.y / ${ART.h}.);
+      float s = max(screen.x / size.x, screen.y / size.y);
       float lod = max(log2(max(blur, .01) / s) - .3, 0.) + log2(dpr * s);
       vec3 c = texture2D(art, uv(p), lod).rgb * 2.;
       for (int i = 0; i < 8; i++) {
@@ -115,6 +117,7 @@
         gl.scissor(0, 0, W, H);
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.uniform2f(at.origin, box.left, box.top);
+        gl.uniform2f(at.size, wide.matches ? 1800 : 1000, wide.matches ? 1000 : 1800);
         gl.uniform2f(at.screen, innerWidth, innerHeight);
         gl.uniform1f(at.height, H / dpr);
         gl.uniform1f(at.dpr, dpr);
@@ -221,6 +224,8 @@
     document.addEventListener("input", () => { readBlur(); wake(100); });
     document.addEventListener("click", () => { readBlur(); wake(900); });
     document.addEventListener("pointerdown", () => wake(900), { passive: true });
+    // Mit der Maus heben sich Karten leicht an, der Rand muss mit.
+    for (const type of ["pointerover", "pointerout"]) document.addEventListener(type, (e) => { if (e.pointerType === "mouse" && e.target.closest?.(".clickable")) wake(550); }, { passive: true });
     document.addEventListener("load", () => wake(100), true);
     document.addEventListener("visibilitychange", () => wake(100));
     window.addEventListener("resize", () => wake(300));
