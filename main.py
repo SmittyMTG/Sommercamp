@@ -134,6 +134,10 @@ def home(request: Request):
 
 @app.get("/login", response_class=HTMLResponse)
 def login_page(request: Request):
+    # Wer schon angemeldet ist, landet direkt in der App (z. B. wenn das Symbol
+    # auf dem Homescreen auf /login zeigt).
+    if get_current_user(request):
+        return RedirectResponse(url="/", status_code=303)
     return templates.TemplateResponse("login.html", {"request": request})
 
 
@@ -144,7 +148,7 @@ def login_post(
     password: str = Form(...),
     db: Session = Depends(get_db),
 ):
-    redirect = RedirectResponse(url=request.url_for("index"), status_code=303)
+    redirect = RedirectResponse(url="/", status_code=303)
     if login(request, redirect, username, password, db):
         return redirect
     return RedirectResponse(url="/login?error=1", status_code=303)
