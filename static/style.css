@@ -315,12 +315,11 @@ html:not(.edges) :is(.edge-page,.edge-bar){display:none}
 
 /* Untere Navigation: gleiche Kapsel und Linse wie oben, nur schwebend */
 .ico{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.filter-row.tabbar{position:fixed;z-index:22;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));width:min(calc(100% - 32px),420px);margin:0 auto;transform-origin:50% 100%;transition:transform .55s var(--spring)}
+.filter-row.tabbar{position:fixed;z-index:22;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));width:min(calc(100% - 32px),420px);margin:0 auto}
 .filter-row.tabbar .filter{flex:1 1 0;padding:9px 6px 8px;border-radius:999px}
 .tabbar .filter,.tabbar .lens-copy span{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;font-weight:700}
 .tabbar .lens-copy span span{display:inline}
 .tabbar .ico{width:25px;height:25px}
-.filter-row.tabbar.small{transform:scale(.86)}
 
 /* Nachgeben beim Drücken: sofort rein, federnd zurück */
 .primary,.secondary,.icon-button,.tiny,.clickable,.pager-page,.pager-nav,.beneficiary-chip,.payer-dropdown-trigger{transition:scale .5s var(--spring),background .15s,border-color .15s,color .15s,opacity .15s;-webkit-tap-highlight-color:transparent}
@@ -433,6 +432,34 @@ dialog[open] .modal-card{translate:0 0;animation:sheet-in .62s var(--spring)}
 .switch:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #notifyKinds{margin-top:14px;transition:opacity .3s}#notifyKinds.off .group-row{opacity:.45}
 .home-notify{margin-bottom:14px;padding:10px 10px 10px 16px;justify-content:flex-start;font-weight:700}.home-notify .ico{color:var(--me-color,var(--yellow))}.home-notify span{flex:1;min-width:0}.home-notify .icon-button{width:36px;height:36px;padding:0;flex:none}.home-notify .primary{padding:10px 18px}
+
+/* Umfragen */
+.poll{margin-bottom:14px;padding:18px 16px 14px}
+.poll-head{display:flex;gap:10px;align-items:flex-start}.poll-head h3{flex:1;min-width:0;margin:0;font-size:20px;line-height:1.25;overflow-wrap:anywhere}
+.poll-menu{width:36px;height:36px;padding:0;flex:none;display:flex;align-items:center;justify-content:center;margin:-5px -4px 0 0}
+.poll-meta{display:flex;align-items:center;gap:9px;margin:8px 0 13px;font-size:13.5px;color:var(--muted)}
+.poll-options{display:grid;gap:8px}
+.poll-option{position:relative;overflow:hidden;display:flex;align-items:center;gap:11px;width:100%;min-height:50px;padding:9px 14px 9px 12px;border:1px solid rgba(255,255,255,.13);border-radius:17px;background:rgba(255,255,255,.055);color:var(--text);font-weight:600;font-size:16px;text-align:left;transition:scale .5s var(--spring),border-color .25s}
+.poll-option:active:not(:disabled){scale:.975;transition-duration:.12s}
+.poll-option:disabled{cursor:default}
+.poll-option>:not(.poll-fill){position:relative}
+.poll-option>span:not(.poll-faces){flex:1;min-width:0;overflow-wrap:anywhere}
+.poll-option b{min-width:12px;text-align:right}
+.poll-fill{position:absolute;inset:0;background:rgba(255,255,255,.1);transform:scaleX(var(--share,0));transform-origin:0 50%;transition:transform .6s var(--spring),background .3s}
+.poll-option.mine{border-color:var(--me-color,var(--yellow))}.poll-option.mine .poll-fill{background:color-mix(in srgb,var(--me-color,var(--yellow)) 26%,transparent)}
+.poll-check{flex:none;width:24px;height:24px;border-radius:99px;border:2px solid rgba(255,255,255,.35);display:grid;place-items:center;transition:background .2s,border-color .2s}.poll-check.many{border-radius:8px}
+.poll-check .ico{width:18px;height:18px;stroke-width:3;color:#111;scale:0;transition:scale .4s var(--spring)}
+.mine .poll-check{background:var(--me-color,var(--yellow));border-color:var(--me-color,var(--yellow))}.mine .poll-check .ico{scale:1}
+#modalBody{margin-top:14px}
+.poll-faces{display:flex}.poll-face{width:24px;height:24px;border-radius:99px;display:grid;place-items:center;background:var(--tag-color);color:#111;font-size:12px;font-weight:800;box-shadow:0 0 0 1.5px rgba(10,8,20,.55)}.poll-faces>*+*{margin-left:-7px}
+.poll.closed .poll-options{opacity:.7}
+.poll-note{margin:10px 0 0}
+.poll .home-more{margin-top:10px}
+.poll-people h4{margin:0 0 7px;font-size:15px}.poll-people>div{display:flex;flex-wrap:wrap;gap:7px}
+.poll-answers{display:grid;gap:8px}
+.stepper{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}.stepper span{flex:1}.stepper b{min-width:66px;text-align:center}.stepper .icon-button{width:42px;height:42px;padding:0;font-size:22px;flex:none}.stepper .icon-button:disabled{opacity:.35}
+.danger-text{color:var(--red)}
+#homePolls:not(:empty){margin-bottom:12px}#homePolls small{display:block;font-weight:500;color:var(--muted);font-size:13px}
 
 /* ---------- Großer Bildschirm ----------
    Bewusst derselbe Look wie am Handy: eine Spalte im Hochformat. Gescrollt wird

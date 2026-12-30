@@ -1,5 +1,6 @@
 import json
 import re
+from contextlib import asynccontextmanager
 import secrets
 import time
 import uuid
@@ -7,7 +8,7 @@ from datetime import date, datetime as dt
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, Request, Depends, Form, UploadFile, File, Body
+from fastapi import FastAPI, HTTPException, Request, Depends, Form, UploadFile, File, Body
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -25,7 +26,9 @@ from database import (
     get_db,
 )
 from auth import login, logout, get_current_user, verify_password
+import polls
 import push
+import reminders
 import uvicorn
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -36,8 +39,23 @@ AVATAR_DIR.mkdir(parents=True, exist_ok=True)
 # Tabellen der eigenständigen Module (push.py, …) anlegen.
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI()
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    stop = reminders.start()
+    yield
+    stop.set()
+
+
+app = FastAPI(lifespan=lifespan)
 app.include_router(push.router)
+app.include_router(polls.router)
+
+
+# Die älteren Routen melden Fehler als {"error": …}, das Frontend liest beides so.
+@app.exception_handler(HTTPException)
+async def http_error(_: Request, exc: HTTPException):
+    return JSONResponse(status_code=exc.status_code, content={"error": exc.detail}, headers=exc.headers)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 templates = Jinja2Templates(directory=BASE_DIR / "templates")

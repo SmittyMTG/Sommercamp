@@ -48,7 +48,7 @@ document.addEventListener("error", (e) => {
     const fallback = document.createElement("span");
     fallback.className = "name-avatar name-avatar-fallback";
     fallback.style.cssText = img.style.cssText;
-    fallback.textContent = "?";
+    fallback.textContent = img.dataset.initial || "?";
     img.replaceWith(fallback);
   }
 }, true);
@@ -167,6 +167,14 @@ function ensureUiStateLoaded(username) {
 // currentColor und folgt damit .delete-btn's grau→rot-Übergang beim Hover.
 const TRASH_ICON_SVG = `<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11"/><path d="M5.5 4V2.6c0-.4.3-.7.7-.7h3.6c.4 0 .7.3.7.7V4"/><path d="M3.4 4l.6 8.8c0 .6.5 1.1 1.1 1.1h5.8c.6 0 1.1-.5 1.1-1.1L12.6 4"/><path d="M6.4 7v4"/><path d="M9.6 7v4"/></svg>`;
 
+// Anfrage an den Server, bei Fehlern mit dessen Text als Error
+async function api(path, method = "GET", body) {
+  const res = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "Das hat nicht geklappt.");
+  return data;
+}
+
 function escapeHtml(str) {
   const div = document.createElement("div");
   div.textContent = str;
@@ -192,13 +200,18 @@ function hexToRgba(hex, alpha) {
 // Farbe (USER_COLORS, aus /api/users) sorgt zusätzlich für Wiedererkennung auf
 // einen Blick, unabhängig vom Kontext (Ausgaben, Zahlungen,
 // Geldfluss-Diagramm). Namen ohne Farbeintrag bleiben schlicht (kein Tag).
+// Ohne Profilbild steht der Anfangsbuchstabe im Kreis
+function initial(username) {
+  return escapeHtml((username || "?").trim().charAt(0).toUpperCase());
+}
+
 function avatarCircleHtml(username, size) {
   size = size || 18;
   const avatarPath = USER_AVATARS[username];
   const style = `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.55)}px`;
   return avatarPath
-    ? `<img class="name-avatar" src="${avatarPath}" alt="" style="${style}">`
-    : `<span class="name-avatar name-avatar-fallback" style="${style}">?</span>`;
+    ? `<img class="name-avatar" src="${avatarPath}" alt="" data-initial="${initial(username)}" style="${style}">`
+    : `<span class="name-avatar name-avatar-fallback" style="${style}">${initial(username)}</span>`;
 }
 
 function nameTag(username) {
@@ -232,10 +245,11 @@ const confirmDialogOkBtn = document.getElementById("confirmDialogOk");
 const confirmDialogCancelBtn = document.getElementById("confirmDialogCancel");
 let confirmDialogResolve = null;
 
-function showConfirm(message, okLabel) {
+function showConfirm(message, okLabel, title) {
   return new Promise((resolve) => {
     confirmDialogResolve = resolve;
     confirmDialogMessageEl.textContent = message;
+    document.getElementById("confirmDialogTitle").textContent = title || "Eingaben verwerfen?";
     confirmDialogOkBtn.textContent = okLabel || "Verwerfen";
     confirmDialogEl.showModal();
   });
@@ -290,7 +304,7 @@ function snapshotModalFormState() {
 let initialModalSnapshot = null;
 let modalOpenToken = 0;
 
-function openModal({ eyebrow, title, bodyHtml, onSubmit, submitLabel, danger }) {
+function openModal({ eyebrow, title, bodyHtml, onSubmit, submitLabel, danger, info }) {
   modalEyebrow.textContent = eyebrow || "";
   modalTitle.textContent = title || "";
   modalBody.innerHTML = bodyHtml || "";
@@ -299,6 +313,8 @@ function openModal({ eyebrow, title, bodyHtml, onSubmit, submitLabel, danger }) 
 
   modal.classList.toggle("delete-dialog", !!danger);
   modalSubmit.classList.toggle("danger", !!danger);
+  // Reine Anzeige: ein Knopf genügt
+  document.getElementById("modalCancel").classList.toggle("hidden", !!info);
   // Standardmäßig sichtbar — openEditExpenseModal blendet ihn für die reine
   // Ansehen-Ansicht (fremde Ausgabe) danach gezielt wieder aus.
   modalSubmit.classList.remove("hidden");
@@ -1696,7 +1712,7 @@ function buildMoneyFlowSvg(settlements) {
 
     const avatarPath = USER_AVATARS[username];
     // Der Platzhalter liegt immer darunter, falls die Bilddatei fehlt (siehe oben, "error").
-    const avatarSvg = `<circle cx="${avatarCx.toFixed(1)}" cy="${pillCenterY.toFixed(1)}" r="${NODE_AVATAR_R}" fill="rgba(8,6,14,.72)"/><text x="${avatarCx.toFixed(1)}" y="${pillCenterY.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${NODE_AVATAR_R}" font-weight="800" fill="var(--muted)">?</text>`
+    const avatarSvg = `<circle cx="${avatarCx.toFixed(1)}" cy="${pillCenterY.toFixed(1)}" r="${NODE_AVATAR_R}" fill="rgba(8,6,14,.72)"/><text x="${avatarCx.toFixed(1)}" y="${pillCenterY.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${NODE_AVATAR_R}" font-weight="800" fill="#fff">${initial(username)}</text>`
       + (avatarPath ? `<clipPath id="${clipId}"><circle cx="${avatarCx.toFixed(1)}" cy="${pillCenterY.toFixed(1)}" r="${NODE_AVATAR_R}"/></clipPath><image href="${avatarPath}" x="${(avatarCx - NODE_AVATAR_R).toFixed(1)}" y="${(pillCenterY - NODE_AVATAR_R).toFixed(1)}" width="${avatarD}" height="${avatarD}" clip-path="url(#${clipId})" preserveAspectRatio="xMidYMid slice"/>` : "");
 
     const amountAnchor = side === "left" ? "end" : "start";

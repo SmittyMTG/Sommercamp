@@ -33,7 +33,7 @@
       float vertical = n.y * n.y;
       float band = r * mix(.78, .2, vertical * vertical * vertical);
       float edge = 1. - clamp(depth / band, 0., 1.);
-      float bend = edge * edge * band * 1.75 * (.35 + .65 * g);
+      float bend = edge * edge * band * 1.75 * g;
       float spread = .42 + .5 * speed;
       vec2 mid = center + v / (1. + .14 * g);
       vec3 light = vec3(0.), total = vec3(0.);
@@ -214,20 +214,6 @@
     });
     setTimeout(() => { started = true; }, 0);
   });
-
-  // Untere Leiste macht sich beim Runterscrollen klein und kommt beim Hochscrollen zurück.
-  const shell = document.querySelector(".app-shell");
-  const bar = document.querySelector(".tabbar");
-  if (shell && bar) {
-    let last = 0;
-    shell.addEventListener("scroll", () => {
-      const y = shell.scrollTop;
-      if (Math.abs(y - last) < 8) return;
-      bar.classList.toggle("small", y > last && y > 40);
-      last = y;
-    }, { passive: true });
-    document.addEventListener("screenchange", () => bar.classList.remove("small"));
-  }
 
   document.querySelectorAll(".filter-row").forEach((row) => {
     const tabs = [...row.querySelectorAll(".filter")];
