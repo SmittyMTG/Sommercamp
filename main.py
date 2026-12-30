@@ -165,7 +165,8 @@ class PasswordChangeRequest(BaseModel):
 
 
 class IbanUpdate(BaseModel):
-    iban: str | None
+    iban: str | None = None
+    name: str | None = None
 
 
 # --- Routes ---
@@ -248,6 +249,7 @@ def get_me(request: Request, db: Session = Depends(get_db)):
         "avatar_path": me.avatar_path,
         "color": me.color,
         "iban": me.iban,
+        "iban_name": me.iban_name,
     }
 
 
@@ -258,7 +260,8 @@ def list_users(request: Request, db: Session = Depends(get_db)):
 
     users = db.query(User).order_by(User.username.asc()).all()
     return [
-        {"id": u.id, "username": u.username, "role": u.role, "avatar_path": u.avatar_path, "color": u.color}
+        {"id": u.id, "username": u.username, "role": u.role, "avatar_path": u.avatar_path, "color": u.color,
+         "iban": u.iban, "iban_name": u.iban_name}
         for u in users
     ]
 
@@ -456,6 +459,13 @@ def change_own_password(request: Request, payload: PasswordChangeRequest, db: Se
     return {"ok": True}
 
 
+def _valid_iban(iban: str) -> bool:
+    """Prüfziffer nach ISO 13616: fängt Tippfehler und Zahlendreher ab."""
+    if not re.fullmatch(r"[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}", iban) or (iban.startswith("DE") and len(iban) != 22):
+        return False
+    return int("".join(str(int(c, 36)) for c in iban[4:] + iban[:4])) % 97 == 1
+
+
 @app.patch("/api/me/iban")
 def update_own_iban(request: Request, payload: IbanUpdate, db: Session = Depends(get_db)):
     username = get_current_user(request)
@@ -466,16 +476,18 @@ def update_own_iban(request: Request, payload: IbanUpdate, db: Session = Depends
     if not me:
         return JSONResponse(status_code=404, content={"error": "not found"})
 
-    iban = payload.iban.strip() if payload.iban else None
-    # IBAN darf 17-34 Zeichen haben (deutsche IBAN mit BIC) oder leer bleiben
-    if iban and not re.fullmatch(r"[A-Z0-9 ]{17,34}", iban.upper()):
-        return JSONResponse(status_code=400, content={"error": "IBAN muss 17 bis 34 alphanumerische Zeichen haben (Bücherstern optional)"})
-    if iban and iban.count(" ") > 2:
-        return JSONResponse(status_code=400, content={"error": "IBAN hat zu viele Buchstern"})
+    iban = re.sub(r"\s", "", payload.iban or "").upper()
+    name = " ".join((payload.name or "").split())
+    if iban and not _valid_iban(iban):
+        return JSONResponse(status_code=400, content={"error": "Diese IBAN stimmt nicht, bitte prüfen"})
+    if len(name) > 70:
+        return JSONResponse(status_code=400, content={"error": "Der Name darf maximal 70 Zeichen haben"})
 
-    me.iban = iban if iban else None
+    me.iban = iban or None
+    # Ohne IBAN hat der Name keinen Zweck mehr, dann nichts aufheben
+    me.iban_name = (name or None) if iban else None
     db.commit()
-    return {"iban": me.iban}
+    return {"iban": me.iban, "iban_name": me.iban_name}
 
 
 _AVATAR_CONTENT_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}

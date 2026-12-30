@@ -25,6 +25,8 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
 - **Meldungen:** `push.notify(db, user_ids, art, titel, text, ansicht, tag)` ist der einzige Einstieg.
   Arten: `money`, `event`, `poll`, `reminder`. Wer etwas selbst auslöst, bekommt keine Meldung.
   Installieren und Meldungen einschalten bietet die App nur am Handy an (`isMobile` in `app.js`).
+- **IBAN:** Freiwillig im Profil, mit Kontoinhaber. Alle Angemeldeten sehen sie unter Offen, ändern kann jeder nur
+  die eigene. Der Server prüft die Prüfziffer. KI-Tools bekommen sie nicht.
 - **Fehler in Fenstern:** Wirft `onSubmit` in `openModal()` einen Fehler, steht er unten im Fenster. Doppelte Tipps
   werden abgefangen.
 - **Anmeldung:** Zehn falsche Passwörter sperren einen Namen für zehn Minuten. Ein neues Passwort meldet alle

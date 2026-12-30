@@ -449,99 +449,6 @@ if (appShellEl) {
 
 /* ---------- Profil (IBAN, Passwort ändern, Profilbild) ---------- */
 
-// IBAN hinterlegen / bearbeiten
-const ibanFold = document.querySelector("#profile > .fold");
-if (ibanFold) {
-  const ibanInput = ibanFold.querySelector("input[type='text']");
-  const ibanError = ibanFold.querySelector(".iban-error");
-  const ibanSave = ibanFold.querySelector(".iban-save-btn");
-  const ibanReset = ibanFold.querySelector(".iban-reset");
-
-  // IBAN im Profil anzeigen (leer, wenn keine hinterlegt)
-  async function renderProfile() {
-    showProfileNote("");
-    setPasswordFold(false);
-    const { me } = await fetchUsersAndMe();
-    if (!me) return;
-    document.getElementById("profileName").textContent = me.username;
-    document.getElementById("profileUsername").textContent = me.username;
-    if (me.color) document.getElementById("profileColor").value = me.color;
-    // showProfilePhoto bleibt gleich, IBAN kommt unten dazu
-    showProfilePhoto(me.avatar_path, me.username);
-
-    // IBAN anzeigen/leeren
-    const ibanValue = me.iban || "";
-    const cleanIban = ibanValue.replace(/\*/g, "");
-    if (cleanIban) {
-      ibanInput.value = ibanValue;
-      ibanFold.querySelector(".iban-note").textContent = `Deine IBAN: ${cleanIban}`;
-      ibanReset.classList.remove("hidden");
-    } else {
-      ibanInput.value = "";
-      ibanFold.querySelector(".iban-note").textContent = "Keine IBAN hinterlegt";
-      ibanReset.classList.add("hidden");
-    }
-  }
-
-  // IBAN speichern
-  if (ibanSave) {
-    ibanSave.addEventListener("click", async () => {
-      const raw = ibanInput.value.trim();
-      if (!raw) {
-        ibanError.textContent = "Bitte eine IBAN eingeben.";
-        ibanError.classList.remove("hidden");
-        return;
-      }
-
-      // IBAN-Validierung (17-34 Zeichen, optional mit Büchernstern)
-      const clean = raw.replace(/\*/g, "");
-      if (!/^[A-Z]{0,2}\d{4}[A-Z0-9]*\s\d{4}[\dA-Z]{5}|[A-Z]{2}\d{2}BIC?\d{4}[A-Z0-9]{16}$/.test(clean)) {
-        // Einfacherer Regex: 17-34 Zeichen, Großbuchstaben und Ziffern
-        const ibanRegex = /^[A-Z0-9\s]*$/;
-        if (!ibanRegex.test(clean) || clean.length < 17 || clean.length > 34) {
-          ibanError.textContent = "IBAN ist nicht korrekt (17–34 Zeichen, Buchstaben groß, optional mit * statt eines Zeichens).";
-          ibanError.classList.remove("hidden");
-          return;
-        }
-      }
-
-      const res = await fetch("/api/me/iban", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ iban: raw }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        ibanError.textContent = data.error || "IBAN konnte nicht gespeichert werden.";
-        ibanError.classList.remove("hidden");
-        return;
-      }
-
-      // Fehler ausblenden, Profil neu laden
-      ibanError.classList.add("hidden");
-      ibanInput.value = "";
-      await fetchUsersAndMe();
-      renderProfile();
-    });
-  }
-
-  // IBAN löschen
-  if (ibanReset) {
-    ibanReset.addEventListener("click", async () => {
-      const res = await fetch("/api/me/iban", { method: "DELETE" });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        ibanError.textContent = data.error || "IBAN konnte nicht gelöscht werden.";
-        ibanError.classList.remove("hidden");
-        return;
-      }
-      await fetchUsersAndMe();
-      renderProfile();
-    });
-  }
-}
-
 function applyAvatarToButton(avatarPath, color) {
   const img = document.getElementById("profileAvatarImg");
   const fallback = document.getElementById("profileAvatarFallback");
@@ -580,6 +487,7 @@ async function shrinkAvatar(file) {
 const profileEl = (id) => document.getElementById(id);
 const profilePhotoEl = profileEl("profilePhoto");
 const passwordFormEl = profileEl("passwordFields");
+const ibanFormEl = profileEl("ibanFields");
 
 function showProfileNote(text, ok) {
   const el = profileEl("profileNote");
@@ -589,12 +497,23 @@ function showProfileNote(text, ok) {
   el.classList.toggle("danger", !ok);
 }
 
-function setPasswordFold(open) {
-  profileEl("passwordFold").classList.toggle("open", open);
-  passwordFormEl.inert = !open;
-  passwordFormEl.reset();
-  profileEl("passwordError").classList.add("hidden");
-  document.querySelector(".fold-toggle").setAttribute("aria-expanded", String(open));
+function setFold(name, open) {
+  const fold = profileEl(`${name}Fold`);
+  const form = profileEl(`${name}Fields`);
+  fold.classList.toggle("open", open);
+  fold.querySelector(".fold-toggle").setAttribute("aria-expanded", String(open));
+  form.inert = !open;
+  form.reset();
+  profileEl(`${name}Error`).classList.add("hidden");
+}
+
+const formatIban = (iban) => iban.replace(/\s/g, "").replace(/(.{4})(?=.)/g, "$1 ");
+
+function showOwnIban(me) {
+  // defaultValue statt value: So stellt reset() beim Zuklappen den gespeicherten Stand her.
+  ibanFormEl.elements.iban.defaultValue = me.iban ? formatIban(me.iban) : "";
+  ibanFormEl.elements.holder.defaultValue = me.iban_name || "";
+  profileEl("ibanState").textContent = me.iban ? `… ${me.iban.slice(-4)}` : "";
 }
 
 function showProfilePhoto(path, username) {
@@ -608,9 +527,11 @@ function showProfilePhoto(path, username) {
 
 async function renderProfile() {
   showProfileNote("");
-  setPasswordFold(false);
+  setFold("password", false);
+  setFold("iban", false);
   const { me } = await fetchUsersAndMe();
   if (!me) return;
+  showOwnIban(me);
   profileEl("profileName").textContent = me.username;
   profileEl("profileUsername").textContent = me.username;
   if (me.color) profileEl("profileColor").value = me.color;
@@ -664,9 +585,25 @@ profileEl("profileColor").addEventListener("change", async (e) => {
   refreshAllCostsData();
 });
 
-document.querySelector(".fold-toggle").addEventListener("click", () => {
-  showProfileNote("");
-  setPasswordFold(passwordFormEl.inert);
+["iban", "password"].forEach((name) => {
+  profileEl(`${name}Fold`).querySelector(".fold-toggle").addEventListener("click", () => {
+    showProfileNote("");
+    setFold(name, profileEl(`${name}Fields`).inert);
+  });
+});
+ibanFormEl.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const { iban, holder } = Object.fromEntries(new FormData(ibanFormEl));
+  try {
+    const saved = await api("/api/me/iban", "PATCH", { iban, name: holder });
+    showOwnIban(saved);
+    setFold("iban", false);
+    showProfileNote(saved.iban ? "IBAN gespeichert." : "IBAN entfernt.", true);
+    appShellEl.scrollTo({ top: 0, behavior: "smooth" });
+  } catch (err) {
+    profileEl("ibanError").textContent = err instanceof TypeError ? "Keine Verbindung. IBAN wurde nicht gespeichert." : err.message;
+    profileEl("ibanError").classList.remove("hidden");
+  }
 });
 passwordFormEl.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -685,7 +622,7 @@ passwordFormEl.addEventListener("submit", async (e) => {
     const data = res ? await res.json().catch(() => ({})) : {};
     return fail(data.error || "Passwort konnte nicht geändert werden.");
   }
-  setPasswordFold(false);
+  setFold("password", false);
   showProfileNote("Passwort geändert.", true);
   appShellEl.scrollTo({ top: 0, behavior: "smooth" });
 });
@@ -1677,12 +1614,31 @@ function openConfirmSettleModal(s) {
   });
 }
 
-function renderSettlementItem(s, isMine) {
+function accountHtml(user, title = "") {
+  return `<div class="account"><div>${title}${user.iban_name ? `<span>${escapeHtml(user.iban_name)}</span>` : ""}<span class="account-iban">${escapeHtml(formatIban(user.iban))}</span></div>
+    <button type="button" class="secondary compact" data-copy-iban>Kopieren</button></div>`;
+}
+
+document.getElementById("costsViewOpen").addEventListener("click", async (e) => {
+  const button = e.target.closest("[data-copy-iban]");
+  if (!button) return;
+  const text = button.parentElement.querySelector(".account-iban");
+  try {
+    await navigator.clipboard.writeText(text.textContent.replace(/\s/g, ""));
+    button.textContent = "Kopiert";
+    setTimeout(() => { button.textContent = "Kopieren"; }, 1600);
+  } catch (err) {
+    // Zwischenablage gesperrt: markieren, damit man selbst kopieren kann
+    getSelection().selectAllChildren(text);
+  }
+});
+
+function renderSettlementItem(s, isMine, creditor) {
   const card = document.createElement("div");
   card.className = "list-card settlement";
   let actionHtml = "";
   if (isMine) {
-    actionHtml = `<button type="button" class="secondary compact settle-btn">Als bezahlt markieren</button>`;
+    actionHtml = `${creditor?.iban ? accountHtml(creditor) : ""}<button type="button" class="secondary compact settle-btn">Als bezahlt markieren</button>`;
   }
   card.innerHTML = `
     <div class="list-card-text">
@@ -1719,12 +1675,13 @@ function sortSettlementsForViewer(settlements, meId) {
 async function loadOpenSettlements() {
   if (!openSettlementsListEl) return;
   try {
-    const { me } = await fetchUsersAndMe();
+    const { users, me } = await fetchUsersAndMe();
     const res = await fetch("/api/expenses/open");
     if (!res.ok) throw new Error("Fehler beim Laden");
     const settlements = await res.json();
 
-    const signature = JSON.stringify(settlements);
+    const accounts = (users || []).filter((u) => u.iban && u.id !== me?.id);
+    const signature = JSON.stringify([settlements, accounts]);
     if (signature === lastOpenSettlementsSignature) return;
     lastOpenSettlementsSignature = signature;
     renderHomeMoney(settlements, me);
@@ -1736,9 +1693,11 @@ async function loadOpenSettlements() {
       openSettlementsListEl.innerHTML = `<div class="empty"><p>Keine offenen Zahlungen — alles ausgeglichen.</p></div>`;
     } else {
       sortSettlementsForViewer(settlements, me ? me.id : null).forEach((s) =>
-        openSettlementsListEl.appendChild(renderSettlementItem(s, !!me && s.from_id === me.id))
+        openSettlementsListEl.appendChild(renderSettlementItem(s, !!me && s.from_id === me.id, accounts.find((u) => u.id === s.to_id)))
       );
     }
+    document.getElementById("accounts").classList.toggle("hidden", !accounts.length);
+    document.getElementById("accountList").innerHTML = accounts.map((u) => accountHtml(u, nameTag(u.username))).join("");
   } catch (err) {
     if (lastOpenSettlementsSignature !== null) return;
     openSettlementsListEl.innerHTML = `<div class="empty"><p>Konnte nicht geladen werden.</p></div>`;

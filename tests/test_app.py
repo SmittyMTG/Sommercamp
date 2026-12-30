@@ -110,3 +110,23 @@ def test_ueberweisung_aus_eigener_sicht(login, ids, db):
         db.commit()
         _backfill_payment_log_messages()
         check()
+
+
+def test_iban(login):
+    tom, mara = login("Tom"), login("Mara")
+    save = lambda **data: tom.patch("/api/me/iban", json=data)
+    seen = lambda: next((u["iban"], u["iban_name"]) for u in mara.get("/api/users").json() if u["username"] == "Tom")
+    assert login().patch("/api/me/iban", json={"iban": ""}).status_code == 401
+    try:
+        assert save(iban="de89 3704 0044 0532 0130 00", name="  Tom   Beispiel ").status_code == 200
+        assert seen() == ("DE89370400440532013000", "Tom Beispiel")
+        # Zahlendreher, zu kurz, Unsinn: der alte Stand bleibt
+        for bad in ("DE89370400440532010300", "DE8937040044053201300", "DE*9370400440532013000", "hallo"):
+            assert save(iban=bad, name="x").status_code == 400, bad
+        assert save(iban="DE89370400440532013000", name="x" * 71).status_code == 400
+        assert seen() == ("DE89370400440532013000", "Tom Beispiel")
+        assert mara.get("/api/me").json()["iban"] is None
+        assert save(iban="GB82 WEST 1234 5698 7654 32").status_code == 200
+    finally:
+        assert save(iban="", name="Tom").status_code == 200
+    assert seen() == (None, None)

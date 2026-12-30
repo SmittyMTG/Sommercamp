@@ -32,6 +32,8 @@ def fill(db) -> None:
     ids = lambda names: [u.id for n, u in who.items() if names == "alle" or n in names.split()]
     for payer, sharers, cash, title in EXPENSES:
         main.add_expense(db, payer, main.ExpenseCreate(glaubiger_id=who[payer].id, schuldner_ids=ids(sharers), cash=cash, betreff=title))
+    # Die bekannte Beispiel-IBAN, kein echtes Konto
+    who["Smitty"].iban, who["Smitty"].iban_name = "DE89370400440532013000", "Smitty Beispiel"
     today = events.now_berlin().replace(hour=19, minute=0, second=0, microsecond=0)
     events.create_event(db, who["Tom"], events.EventData(title="Grillen am See", place="Baggersee", start=today + timedelta(days=3), user_ids=ids("alle")))
     events.create_event(db, who["Smitty"], events.EventData(title="Sommercamp", place="Kroatien", start=today + timedelta(days=40), end=today + timedelta(days=47), all_day=True, user_ids=ids("alle")))

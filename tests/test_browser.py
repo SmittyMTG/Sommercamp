@@ -166,3 +166,37 @@ def test_installieren_und_meldungen_nur_am_handy(browser, page, agent, mobile):
             assert other.is_visible(row) == mobile, row
     finally:
         context.close()
+
+
+def test_iban_und_passwort_im_profil(page):
+    page.click("#mainNav [data-screen=more]")
+    page.click("#moreProfile")
+    unfolded = lambda: page.evaluate("['iban', 'password'].filter((n) => !document.getElementById(n + 'Fields').inert)")
+    page.click("#passwordFold .fold-toggle")
+    assert unfolded() == ["password"]
+    page.click("#passwordFold .fold-toggle")
+    page.click("#ibanFold .fold-toggle")
+    assert unfolded() == ["iban"]
+    page.fill("[name=iban]", "DE89 3704 0044 0532 0103 00")
+    page.click("#ibanFields button")
+    page.wait_for_selector("#ibanError", state="visible")
+    page.fill("[name=iban]", "DE89 3704 0044 0532 0130 00")
+    page.fill("[name=holder]", "Mara Beispiel")
+    page.click("#ibanFields button")
+    page.wait_for_function("document.getElementById('ibanState').textContent === '… 3000'")
+    page.reload()
+    page.wait_for_function("document.querySelector('[name=iban]').value === 'DE89 3704 0044 0532 0130 00'")
+    page.click("#ibanFold .fold-toggle")
+    page.fill("[name=iban]", "")
+    page.click("#ibanFields button")
+    page.wait_for_function("document.getElementById('ibanState').textContent === ''")
+
+
+def test_iban_beim_bezahlen_kopieren(page):
+    page.set_viewport_size({"width": 320, "height": 640})
+    page.click("#mainNav [data-screen=costs]")
+    page.click("#costsViewRow [data-view=open]")
+    page.click("#accountList [data-copy-iban]")
+    page.wait_for_function("document.querySelector('#accountList [data-copy-iban]').textContent === 'Kopiert'")
+    assert page.evaluate("navigator.clipboard.readText()") == "DE89370400440532013000"
+    assert not page.evaluate("(() => { const s = document.querySelector('.app-shell'); return s.scrollWidth > s.clientWidth })()")

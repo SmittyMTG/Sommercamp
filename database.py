@@ -61,8 +61,10 @@ class User(Base):
     ui_state = Column(Text, nullable=True)
     # Abgeschaltete Arten von Benachrichtigungen, durch Komma getrennt (siehe push.py).
     notify_off = Column(Text, nullable=True)
-    # IBAN für einfache Überweisungen innerhalb der Gruppe — optional, kann leer bleiben.
+    # Freiwillig, für alle Angemeldeten sichtbar. Ohne Leerzeichen gespeichert. Der
+    # Kontoinhaber steht extra, weil Banken Name und IBAN miteinander abgleichen.
     iban = Column(String(34), nullable=True)
+    iban_name = Column(String(70), nullable=True)
 
 
 # Sessions in der DB statt nur im Prozessspeicher (siehe auth.py) — sonst wirft
@@ -154,6 +156,7 @@ _ensure_column("users", "color", "TEXT")
 _ensure_column("users", "ui_state", "TEXT")
 _ensure_column("users", "notify_off", "TEXT")
 _ensure_column("users", "iban", "TEXT")
+_ensure_column("users", "iban_name", "TEXT")
 
 
 # Analoge Selbst-Migration für Indizes: index=True auf einer Column wirkt nur bei
