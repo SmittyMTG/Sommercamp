@@ -61,8 +61,8 @@
       let y = 0;
       nodes.forEach((n) => {
         n.links.sort((a, b) => order(a) - order(b));
-        // Wer mehrere Leute bezahlt, bekommt jeden Betrag einzeln angeschrieben
-        const slot = (s) => (roomy && n.links.length > 1 ? Math.max(24, strands.get(s).h) : strands.get(s).h);
+        // Links steht an jedem Band sein Betrag, dafür braucht es etwas Höhe
+        const slot = (s) => (roomy ? Math.max(24, strands.get(s).h) : strands.get(s).h);
         const inner = n.links.reduce((sum, s) => sum + slot(s), 0) + STRAND_GAP * (n.links.length - 1);
         // Das Band dockt auf Höhe des Bildes an, der Text hängt darunter
         const middle = y + Math.max(face / 2 + 4, inner / 2);
@@ -80,7 +80,7 @@
     const height = Math.max(hl, hr);
     left.forEach((n) => { n.middle += (height - hl) / 2; });
     right.forEach((n) => { n.middle += (height - hr) / 2; });
-    strands.forEach((f) => { f.y0 += (height - hl) / 2; f.y1 += (height - hr) / 2; f.label = left[row.get(f.s.from_id)].links.length > 1; });
+    strands.forEach((f) => { f.y0 += (height - hl) / 2; f.y1 += (height - hr) / 2; });
     return { left, right, strands: [...strands.values()], height, face };
   }
 
@@ -89,14 +89,17 @@
     const half = f.h / 2;
     return (x) => {
       const t = clamp(x / width);
-      return [f.y0 + (f.y1 - f.y0) * smooth(t), ((f.y1 - f.y0) * 6 * t * (1 - t)) / width, half];
+      const slope = ((f.y1 - f.y0) * 6 * t * (1 - t)) / width;
+      // Steile Stellen etwas schmaler, sonst beult ein dickes Band über den Rand hinaus
+      return [f.y0 + (f.y1 - f.y0) * smooth(t), slope, half * (1 + slope * slope) ** -0.325];
     };
   }
 
   function light(f, width, height, dpr) {
     const at = shape(f, width);
     const w = Math.ceil(width * dpr);
-    const top = Math.max(0, Math.floor(Math.min(f.y0, f.y1) - f.h / 2 - 10)), bottom = Math.min(height, Math.ceil(Math.max(f.y0, f.y1) + f.h / 2 + 10));
+    const edges = Array.from({ length: 41 }, (_, i) => at((i / 40) * width)).map(([mid, slope, half]) => [mid, half * Math.sqrt(1 + slope * slope)]);
+    const top = Math.max(0, Math.floor(Math.min(...edges.map(([mid, reach]) => mid - reach)) - 3)), bottom = Math.min(height, Math.ceil(Math.max(...edges.map(([mid, reach]) => mid + reach)) + 3));
     const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = Math.ceil((bottom - top) * dpr);
@@ -280,7 +283,7 @@
       <i class="flow-bar ${side}" style="--hue:${USER_COLORS[n.name] || "#ffd400"};top:${n.middle - n.bar / 2}px;height:${n.bar}px"></i>`;
     box.style.height = `${plan.height}px`;
     box.innerHTML = `<canvas aria-hidden="true"></canvas>${plan.left.map((n, i) => person(n, i, "left")).join("")}${plan.right.map((n, i) => person(n, i, "right")).join("")}
-      ${plan.strands.filter((f) => f.label).map((f) => `<span class="flow-label" style="top:${f.y0}px">${formatEuro(f.s.amount)}</span>`).join("")}`;
+      ${plan.strands.map((f) => `<span class="flow-label" style="top:${f.y0}px">${formatEuro(f.s.amount)}</span>`).join("")}`;
     const canvas = box.querySelector("canvas");
     const width = canvas.offsetWidth;
     scene = null;
