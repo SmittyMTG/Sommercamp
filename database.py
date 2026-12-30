@@ -324,6 +324,18 @@ def _backfill_payment_log_messages():
                 continue
             r.message = r.message.replace(" hat gemeldet, dir ", f" hat gemeldet, {r.affected_username} ")
             changed = True
+        # Die Abfrage unten soll die eben ersetzten Texte schon sehen.
+        db.flush()
+
+        # "X hat gemeldet, Y 5,00 € überwiesen zu haben" klang umständlich
+        clumsy = (
+            db.query(ActivityLog)
+            .filter(ActivityLog.action == "payment_reported", ActivityLog.message.like("% hat gemeldet, % überwiesen zu haben"))
+            .all()
+        )
+        for r in clumsy:
+            r.message = r.message.replace(" hat gemeldet, ", " hat ", 1).removesuffix(" zu haben")
+            changed = True
 
         confirmed = (
             db.query(ActivityLog)

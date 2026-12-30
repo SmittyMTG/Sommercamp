@@ -119,6 +119,17 @@ def log_action(db: Session, actor: str, affected: str | None, action: str, messa
     db.add(ActivityLog(actor_username=actor, affected_username=affected, action=action, message=message))
 
 
+def log_text(entry: ActivityLog, viewer: str) -> str:
+    """Überweisungen aus Sicht der lesenden Person. Gespeichert ist der neutrale
+    Satz mit beiden Namen, weil alle denselben Eintrag sehen."""
+    if entry.action == "payment_reported":
+        if viewer == entry.affected_username:
+            return re.sub(r" hat .+ (\S+ €) überwiesen$", r" hat dir \1 überwiesen", entry.message)
+        if viewer == entry.actor_username:
+            return entry.message.replace(f"{viewer} hat ", "Du hast ", 1)
+    return entry.message
+
+
 # --- Schemas ---
 class ExpenseCreate(BaseModel):
     glaubiger_id: int
@@ -526,7 +537,7 @@ def get_my_activity(request: Request, db: Session = Depends(get_db)):
             "created_at": r.created_at.isoformat() + "Z",
             "actor": r.actor_username,
             "action": r.action,
-            "message": r.message,
+            "message": log_text(r, username),
         }
         for r in rows
     ]
@@ -579,7 +590,8 @@ def expense_rows(db: Session) -> list[dict]:
 
 @app.get("/api/expenses/log")
 def get_expense_log(request: Request, db: Session = Depends(get_db)):
-    if not get_current_user(request):
+    username = get_current_user(request)
+    if not username:
         return JSONResponse(status_code=401, content={"error": "unauthorized"})
 
     # payment_confirmed bleibt bewusst in der Liste: Es entstehen zwar keine
@@ -599,7 +611,7 @@ def get_expense_log(request: Request, db: Session = Depends(get_db)):
             "id": e.id,
             "actor": e.actor_username,
             "action": e.action,
-            "message": e.message,
+            "message": log_text(e, username),
             "created_at": e.created_at.isoformat() + "Z",
         }
         for e in entries
@@ -1241,12 +1253,10 @@ def add_payment(db: Session, username: str, payload: SettleRequest):
     db.commit()
 
     amount_str = f"{amount:.2f} €".replace(".", ",")
-    # Name statt "dir" — das Log zeigt denselben Text ungefiltert JEDER Person,
-    # die es sich ansieht, nicht nur dem Empfänger selbst (siehe analoger Fix
-    # für expense_created in _backfill_expense_log_messages, database.py).
+    # Neutral mit beiden Namen, "dir" und "Du" setzt erst log_text beim Anzeigen ein.
     log_action(
         db, me.username, creditor.username, "payment_reported",
-        f"{me.username} hat gemeldet, {creditor.username} {amount_str} überwiesen zu haben",
+        f"{me.username} hat {creditor.username} {amount_str} überwiesen",
     )
     db.commit()
     push.notify(db, [creditor.id], "money", "Geld unterwegs", f"{me.username} hat dir {amount_str} überwiesen", "costs", f"settle-{tilgung.id}")

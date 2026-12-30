@@ -89,3 +89,24 @@ def test_umbenennen_nimmt_alles_mit(login, ids):
         assert news["created_at"].endswith("Z")  # sonst zeigt der Browser die Uhrzeit falsch an
     finally:
         admin.patch(f"/api/users/{ids['Tom']}/username", json={"username": "Tom"})
+
+
+def test_ueberweisung_aus_eigener_sicht(login, ids, db):
+    from database import ActivityLog, _backfill_payment_log_messages
+    tom, mara, lena = login("Tom"), login("Mara"), login("Lena")
+    tom.post("/api/expenses", json={"cash": 68.02, "betreff": "x", "glaubiger_id": ids["Tom"], "schuldner_ids": [ids["Mara"]]})
+    mara.post("/api/expenses/settle", json={"to_id": ids["Tom"]})
+    shown = lambda client: next(e["message"] for e in client.get("/api/expenses/log").json() if e["action"] == "payment_reported")
+
+    def check():
+        assert shown(tom) == tom.get("/api/activity").json()[0]["message"] == "Mara hat dir 68,02 € überwiesen"
+        assert shown(mara) == "Du hast Tom 68,02 € überwiesen"
+        assert shown(lena) == "Mara hat Tom 68,02 € überwiesen"
+
+    check()
+    # Einträge mit den früheren Texten werden beim Start angeglichen
+    for old in ("Mara hat gemeldet, Tom 68,02 € überwiesen zu haben", "Mara hat gemeldet, dir 68,02 € überwiesen zu haben"):
+        db.query(ActivityLog).filter_by(action="payment_reported").update({"message": old})
+        db.commit()
+        _backfill_payment_log_messages()
+        check()
