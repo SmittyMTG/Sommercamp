@@ -77,11 +77,6 @@
           <button type="button" class="card home-tile clickable" id="homeAddExpense"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Ausgabe<small>eintragen</small></span></button>
         </div>
 
-        <!-- IBAN-Task: erscheint unter "Zu erledigen", wenn die IBAN leer ist -->
-        <div id="homeIbanTask" class="hidden">
-          <button type="button" class="card home-tile clickable" data-goto="profile"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.300" r="3.700"/><path d="M5 19.500c.7-3.700 3.500-5.700 7-5.700s6.300 2 7 5.700"/></svg><span>IBAN hinterlegen<small>für Überweisungen</small></span></button>
-        </div>
-
         <div id="homeNews" class="hidden">
           <h2 class="home-section">Neuigkeiten</h2>
           <div id="homeNewsList" class="stack"></div>
@@ -149,15 +144,12 @@
           <button type="button" class="group-row clickable fold-toggle" aria-expanded="false" aria-controls="ibanFields"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8 3v4M16 3v4"/></svg><span>IBAN hinterlegen</span><svg class="ico fold-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.500 6.500 6.500L9 18.500"/></svg></button>
           <form class="fold-body" id="ibanFields" inert><div class="form-stack">
             <label>Deine IBAN für Überweisungen (optional, 17–34 Zeichen, z.B. mit Büchernstern)</label>
-            <input type="text" name="iban" autocomplete="off" id="ibanInput" placeholder="DE09 … oder DE*9 …">
+            <input type="text" name="iban" autocomplete="off" placeholder="DE09 … oder DE*9 …">
             <p id="ibanNote" class="profile-note muted hidden"><small>Die IBAN wird allen Mitgliedern angezeigt, um einfache Überweisungen zu ermöglichen.</small></p>
-            <p id="ibanError" class="error-text iban-error hidden"></p>
-            <input type="hidden" name="_action" value="iban_save">
-            <div class="form-actions"><button type="button" data-submit="iban" class="primary iban-save-btn">IBAN speichern</button></div>
+            <p id="ibanError" class="error-text hidden"></p>
+            <button type="submit" class="primary">IBAN speichern</button>
           </div></form>
         </div>
-        <!-- Reset-Button zum Löschen der IBAN -->
-        <button type="submit" form="ibanFields" formaction="/api/me/iban" method="delete" data-submit="iban_reset" class="secondary compact iban-reset">IBAN löschen</button>
 
         <div class="card group fold" id="passwordFold">
           <button type="button" class="group-row clickable fold-toggle" aria-expanded="false" aria-controls="passwordFields"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="16" r="4.200"/><path d="m11 13 8.500-8.500M16 8l2.800 2.800"/></svg><span>Passwort ändern</span><svg class="ico fold-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.500 6.500 6.500L9 18.500"/></svg></button>

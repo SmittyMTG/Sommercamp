@@ -87,17 +87,7 @@ function goToScreen(name, opts = {}) {
   sessionStorage.setItem("screen", name);
   announceScreen();
   document.querySelector(".topbar").classList.toggle("hidden", isSubpage);
-  if (name === "home") {
-    loadHomeNews();
-    // IBAN-Task anzeigen: wenn IBAN leer ist, Task sichtbar machen
-    const { me } = await fetchUsersAndMe();
-    const ibanTask = document.getElementById("homeIbanTask");
-    if (ibanTask && !me.iban) {
-      ibanTask.classList.remove("hidden");
-    } else if (ibanTask) {
-      ibanTask.classList.add("hidden");
-    }
-  }
+  if (name === "home") loadHomeNews();
   if (name === "profile") renderProfile();
 }
 
@@ -480,101 +470,70 @@ if (ibanFold) {
     showProfilePhoto(me.avatar_path, me.username);
 
     // IBAN anzeigen/leeren
-    const ibanInput = document.getElementById("ibanInput");
-    const ibanError = document.getElementById("ibanError");
-    const ibanReset = document.getElementById("ibanReset");
-    const ibanFields = document.getElementById("ibanFields");
-
-    if (ibanInput && ibanError && ibanReset) {
-      const ibanValue = me.iban || "";
-      const cleanIban = ibanValue.replace(/\*/g, "");
-
-      // inert-Attribute entfernen, damit Eingabe funktioniert
-      ibanFields.removeAttribute("inert");
-
-      if (/^[A-Z0-9]{1,34}$/.test(cleanIban)) {
-        ibanInput.value = ibanValue;
-        ibanReset.classList.remove("hidden");
-        ibanError.classList.add("hidden");
-      } else {
-        ibanInput.value = "";
-        ibanReset.classList.add("hidden");
-        ibanError.classList.add("hidden");
-      }
-
-      // Formular neu binden
-      const form = ibanFields.querySelector("form");
-      if (form) {
-        form.addEventListener("submit", async (e) => {
-          e.preventDefault();
-          await saveIban(ibanSave);
-        });
-      }
-
-      if (ibanReset && ibanReset.classList.contains("hidden")) {
-        ibanReset.disabled = true;
-      }
+    const ibanValue = me.iban || "";
+    const cleanIban = ibanValue.replace(/\*/g, "");
+    if (cleanIban) {
+      ibanInput.value = ibanValue;
+      ibanFold.querySelector(".iban-note").textContent = `Deine IBAN: ${cleanIban}`;
+      ibanReset.classList.remove("hidden");
+    } else {
+      ibanInput.value = "";
+      ibanFold.querySelector(".iban-note").textContent = "Keine IBAN hinterlegt";
+      ibanReset.classList.add("hidden");
     }
   }
 
   // IBAN speichern
-  async function saveIban(saveBtn) {
-    const raw = document.getElementById("ibanInput").value.trim();
-    const ibanError = document.getElementById("ibanError");
+  if (ibanSave) {
+    ibanSave.addEventListener("click", async () => {
+      const raw = ibanInput.value.trim();
+      if (!raw) {
+        ibanError.textContent = "Bitte eine IBAN eingeben.";
+        ibanError.classList.remove("hidden");
+        return;
+      }
 
-    if (!raw) {
-      ibanError.textContent = "Bitte eine IBAN eingeben.";
-      ibanError.classList.remove("hidden");
-      return false;
-    }
+      // IBAN-Validierung (17-34 Zeichen, optional mit Büchernstern)
+      const clean = raw.replace(/\*/g, "");
+      if (!/^[A-Z]{0,2}\d{4}[A-Z0-9]*\s\d{4}[\dA-Z]{5}|[A-Z]{2}\d{2}BIC?\d{4}[A-Z0-9]{16}$/.test(clean)) {
+        // Einfacherer Regex: 17-34 Zeichen, Großbuchstaben und Ziffern
+        const ibanRegex = /^[A-Z0-9\s]*$/;
+        if (!ibanRegex.test(clean) || clean.length < 17 || clean.length > 34) {
+          ibanError.textContent = "IBAN ist nicht korrekt (17–34 Zeichen, Buchstaben groß, optional mit * statt eines Zeichens).";
+          ibanError.classList.remove("hidden");
+          return;
+        }
+      }
 
-    // IBAN-Validierung (17-34 Zeichen, optional mit Büchernstern)
-    const clean = raw.replace(/\*/g, "");
-    if (!/^[A-Z0-9\s]*$/.test(clean)) {
-      ibanError.textContent = "IBAN darf nur Buchstaben und Ziffern enthalten.";
-      ibanError.classList.remove("hidden");
-      return false;
-    }
+      const res = await fetch("/api/me/iban", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ iban: raw }),
+      });
 
-    const res = await fetch("/api/me/iban", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ iban: raw }),
-    });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        ibanError.textContent = data.error || "IBAN konnte nicht gespeichert werden.";
+        ibanError.classList.remove("hidden");
+        return;
+      }
 
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      ibanError.textContent = data.error || "IBAN konnte nicht gespeichert werden.";
-      ibanError.classList.remove("hidden");
-      return false;
-    }
-
-    // Erfolg: IBAN auf leeren Input setzen und Profil neu laden
-    const ibanInput = document.getElementById("ibanInput");
-    if (ibanInput) {
+      // Fehler ausblenden, Profil neu laden
+      ibanError.classList.add("hidden");
       ibanInput.value = "";
-    }
-
-    await fetchUsersAndMe();
-    renderProfile();
-    showProfileNote("IBAN gespeichert.");
-    renderIbanTask("iban_save", {});
-
-    return true;
+      await fetchUsersAndMe();
+      renderProfile();
+    });
   }
 
   // IBAN löschen
-  const ibanReset = document.getElementById("ibanReset");
   if (ibanReset) {
     ibanReset.addEventListener("click", async () => {
       const res = await fetch("/api/me/iban", { method: "DELETE" });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        const err = document.getElementById("ibanError");
-        if (err) {
-          err.textContent = data.error || "IBAN konnte nicht gelöscht werden.";
-          err.classList.remove("hidden");
-        }
+        ibanError.textContent = data.error || "IBAN konnte nicht gelöscht werden.";
+        ibanError.classList.remove("hidden");
         return;
       }
       await fetchUsersAndMe();
@@ -994,20 +953,9 @@ const expenseListEl = document.getElementById("expenseList");
 
 async function fetchUsersAndMe() {
   if (cachedUsers && cachedMe) return { users: cachedUsers, me: cachedMe };
-
-  // IBAN separat abgerufen — /api/me gibt keine IBAN zurück
-  const ibanRes = await fetch("/api/me/iban");
-  const ibanData = ibanRes.ok ? await ibanRes.json() : {};
-
   const [usersRes, meRes] = await Promise.all([fetch("/api/users"), fetch("/api/me")]);
   cachedUsers = usersRes.ok ? await usersRes.json() : [];
-  // IBAN aus dem separaten Aufruf übernehmen — /api/me gibt sie nicht zurück
-  if (meRes.ok) {
-    const meJson = await meRes.json();
-    cachedMe = { ...meJson, iban: ibanData.iban || "" };
-  } else {
-    cachedMe = { ...meRes, iban: ibanData.iban || "" };
-  }
+  cachedMe = meRes.ok ? await meRes.json() : null;
   updateUserLookupMaps(cachedUsers);
   return { users: cachedUsers, me: cachedMe };
 }
