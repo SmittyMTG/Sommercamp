@@ -169,7 +169,8 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.hidden{display:
 .name-with-avatar.name-pill{background:var(--tag-color);border-radius:999px;padding:1px 7px 1px 3px;color:#111;font-weight:800}
 .name-with-avatar.name-pill .name-avatar,.name-with-avatar.name-pill .name-avatar-fallback{box-shadow:0 0 0 1px rgba(0,0,0,.15)}
 .settle-btn{white-space:nowrap}
-input,select,textarea{width:100%;border:1px solid var(--line);background:var(--field);color:var(--text);border-radius:18px;padding:13px;outline:none;box-shadow:inset 0 1px 3px rgba(0,0,0,.35);transition:border-color .2s,box-shadow .2s}option{background:var(--solid);color:var(--text)}::placeholder{color:var(--muted);opacity:1}textarea{min-height:90px;resize:vertical}input:focus,select:focus,textarea:focus{border-color:var(--me-color,var(--yellow))}
+/* Mindestens 16px: darunter zoomt iOS beim Antippen in die Seite hinein */
+input,select,textarea{font-size:16px;font-weight:500;width:100%;border:1px solid var(--line);background:var(--field);color:var(--text);border-radius:18px;padding:13px;outline:none;box-shadow:inset 0 1px 3px rgba(0,0,0,.35);transition:border-color .2s,box-shadow .2s}option{background:var(--solid);color:var(--text)}::placeholder{color:var(--muted);opacity:1}textarea{min-height:90px;resize:vertical}input:focus,select:focus,textarea:focus{border-color:var(--me-color,var(--yellow))}
 .error-text{color:var(--red)!important;margin:0}
 /* Farbige Chips statt Checkbox+Text (z. B. "Für wen?" bei Ausgaben) — blass
    in der Nutzerfarbe solange unausgewählt, voll gesättigt sobald ausgewählt.
@@ -207,7 +208,7 @@ input,select,textarea{width:100%;border:1px solid var(--line);background:var(--f
 .payer-dropdown-option:active{background:var(--surface)}
 .payer-dropdown-option.selected{background:var(--surface)}
 dialog{border:none;padding:0;background:transparent;overflow:visible;width:min(620px,calc(100% - 24px));color:var(--text)}dialog::backdrop{background:var(--veil)}
-.modal-card{background:var(--glass),rgba(16,13,28,.38);-webkit-backdrop-filter:blur(calc(var(--blur) + 13px)) saturate(165%);backdrop-filter:blur(calc(var(--blur) + 13px)) saturate(165%);box-shadow:var(--glass-edge),var(--shadow);border:1px solid var(--line);border-radius:30px;padding:18px;max-height:88vh;overflow:auto}.modal-header,.modal-actions{display:flex;justify-content:space-between;gap:10px;align-items:center}.modal-header h2{margin:3px 0 0}.modal-actions{margin-top:16px}.modal-actions button{flex:1}
+.modal-card{background:var(--glass),rgba(16,13,28,.38);-webkit-backdrop-filter:blur(calc(var(--blur) + 13px)) saturate(165%);backdrop-filter:blur(calc(var(--blur) + 13px)) saturate(165%);box-shadow:var(--glass-edge),var(--shadow);border:1px solid var(--line);border-radius:30px;padding:18px;max-height:88vh;max-height:88dvh;overflow:auto}.modal-header,.modal-actions{display:flex;justify-content:space-between;gap:10px;align-items:center}.modal-header h2{margin:3px 0 0}.modal-actions{margin-top:16px}.modal-actions button{flex:1}
 .delete-dialog .modal-card{border-left:4px solid var(--red)}.delete-dialog .warning-text{color:var(--red);margin:12px 0;font-weight:700}
 
 /* Offene Zahlungen: animierter Rechenweg */
@@ -331,6 +332,10 @@ html:not(.edges) :is(.edge-page,.edge-bar){display:none}
    Browser ohne allow-discrete schließen einfach sofort. Kein opacity auf der
    Karte: das würde den Weichzeichner dahinter abschalten. */
 dialog:focus{outline:none}
+/* Bildschirmtastatur offen: Fenster in den sichtbaren Rest setzen (siehe fitDialogs) */
+.keyboard dialog{top:var(--view-top);bottom:var(--view-bottom)}
+.keyboard dialog .modal-card{max-height:calc(var(--view-height) - 20px)}
+.keyboard .tabbar,.keyboard .fab-button{visibility:hidden}
 dialog{transition:overlay .3s allow-discrete,display .3s allow-discrete}
 dialog::backdrop{opacity:0;transition:opacity .3s,overlay .3s allow-discrete,display .3s allow-discrete}
 dialog[open]::backdrop{opacity:1;animation:fade-in .3s ease-out}

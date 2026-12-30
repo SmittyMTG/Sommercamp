@@ -229,7 +229,7 @@
     <button type="button" class="filter" data-screen="more"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></g></svg><span>Mehr</span></button>
   </nav>
 
-  <dialog id="modal">
+  <dialog id="modal" autofocus>
     <form id="modalForm" class="modal-card">
       <div class="modal-header">
         <div>
@@ -246,7 +246,7 @@
     </form>
   </dialog>
 
-  <dialog id="settlementExplainDialog">
+  <dialog id="settlementExplainDialog" autofocus>
     <div class="modal-card">
       <div class="modal-header">
         <div>
@@ -265,9 +265,9 @@
   </dialog>
 
   <!-- Nur dort, wo der Browser die Installation nicht selbst auslösen lässt (iOS) -->
-  <dialog id="installDialog"><div class="modal-card install-hint" id="installHint"></div></dialog>
+  <dialog id="installDialog" autofocus><div class="modal-card install-hint" id="installHint"></div></dialog>
 
-  <dialog id="confirmDialog" class="delete-dialog">
+  <dialog id="confirmDialog" autofocus class="delete-dialog">
     <div class="modal-card">
       <div class="modal-header">
         <div>

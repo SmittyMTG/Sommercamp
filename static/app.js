@@ -304,8 +304,12 @@ function openModal({ eyebrow, title, bodyHtml, onSubmit, submitLabel, danger }) 
   modalSubmit.classList.remove("hidden");
 
   modal.showModal();
-  const firstInput = modalBody.querySelector("input, textarea, select");
-  if (firstInput) firstInput.focus();
+  // Nur mit Maus/Tastatur gleich ins erste Feld. Am Handy klappt sonst mitten im
+  // Hereinfahren die Bildschirmtastatur auf, und iOS schiebt die Seite zu einem Feld,
+  // das noch unterhalb des Bildschirms liegt — das Fenster landet versetzt.
+  if (matchMedia("(hover:hover) and (pointer:fine)").matches) {
+    modalBody.querySelector("input, textarea, select")?.focus({ preventScroll: true });
+  }
 
   // Erst NACH eventuellem Nach-Wiring (z. B. wireExpenseForm(), das nach
   // openModal() noch synchron weitere Felder befüllt) den Ausgangszustand
@@ -316,6 +320,29 @@ function openModal({ eyebrow, title, bodyHtml, onSubmit, submitLabel, danger }) 
   setTimeout(() => {
     if (token === modalOpenToken) initialModalSnapshot = snapshotModalFormState();
   }, 0);
+}
+
+// Bildschirmtastatur: Sie verdeckt den unteren Teil, ohne dass die Seite kleiner
+// wird. Offene Fenster setzen sich deshalb in den Bereich, der noch zu sehen ist.
+if (window.visualViewport) {
+  const view = window.visualViewport;
+  const root = document.documentElement;
+  const fitDialogs = () => {
+    const open = view.scale < 1.05 && root.clientHeight - view.height > 120;
+    root.classList.toggle("keyboard", open);
+    if (!open) return;
+    root.style.setProperty("--view-top", `${Math.max(0, view.offsetTop)}px`);
+    root.style.setProperty("--view-bottom", `${Math.max(0, root.clientHeight - view.offsetTop - view.height)}px`);
+    root.style.setProperty("--view-height", `${view.height}px`);
+    const field = document.activeElement;
+    const card = field?.closest?.("dialog[open] .modal-card");
+    if (!card) return;
+    const f = field.getBoundingClientRect(), c = card.getBoundingClientRect();
+    if (f.bottom > c.bottom - 16) card.scrollTop += f.bottom - c.bottom + 60;
+    else if (f.top < c.top + 16) card.scrollTop -= c.top - f.top + 60;
+  };
+  view.addEventListener("resize", fitDialogs);
+  view.addEventListener("scroll", fitDialogs);
 }
 
 function hasUnsavedModalChanges() {
