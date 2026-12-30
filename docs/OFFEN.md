@@ -25,6 +25,6 @@ Unter 100 Leuten braucht es keine Prüfung durch Google, dafür erscheint eine W
 - ChatGPT, je nach Abo
 - Meldungen auf einem echten iPhone nach der Neuinstallation
 
-## Ideen aus der Feinschliff-Prüfung (noch nicht entschieden)
+## Bewusst nicht gebaut
 
-- Passwort vergessen: Admin vergibt ein neues. Bisher geht das nur in der Datenbank.
+- Passwort vergessen: Ein neues gibt es weiter nur direkt in der Datenbank.

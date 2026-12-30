@@ -22,7 +22,7 @@ Safaris Engine unter Linux zeichnet ohne Grafikkarte keine Unschärfe, Glas sieh
 
 ## Live stellen
 
-`tools/deploy.sh` testet, pusht, sichert die Datenbank auf dem Server (die letzten 15 bleiben), holt den
+`tools/deploy.sh` holt den Stand von GitHub, testet, pusht, sichert die Datenbank auf dem Server (die letzten 15 bleiben), holt den
 Stand dort ab, startet den Dienst neu und prüft Log und Adresse. Es geht nur ein sauberer Stand auf `main`.
 
 Die Adressen stehen in `.deploy.env` neben diesem Ordner und kommen nie ins Repo:

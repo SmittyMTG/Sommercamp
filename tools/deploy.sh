@@ -7,8 +7,11 @@ cd "$(dirname "$0")/.."
 source .deploy.env
 [ "$(git branch --show-current)" = main ] || { echo "Nur main geht live"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "Erst committen:"; git status --short; exit 1; }
+# Erst holen, dann testen: So ist geprüft, was wirklich live geht. Kommt während der Tests
+# noch etwas dazu, lehnt GitHub den Push ab und nichts geht live.
+git pull -q --rebase origin main
 tools/test.sh
-git pull -q --rebase origin main; git push -q origin main
+git push -q origin main
 WANT=$(git rev-parse --short HEAD)
 ssh -o BatchMode=yes "$DEPLOY_HOST" "pct exec $DEPLOY_CT -- bash -s" <<R
 set -e
