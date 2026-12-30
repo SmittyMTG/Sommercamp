@@ -26,6 +26,7 @@ from database import (
     get_db,
 )
 from auth import login, logout, get_current_user, verify_password
+import events
 import polls
 import push
 import reminders
@@ -50,6 +51,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(lifespan=lifespan)
 app.include_router(push.router)
 app.include_router(polls.router)
+app.include_router(events.router)
 
 
 # Die älteren Routen melden Fehler als {"error": …}, das Frontend liest beides so.

@@ -2,11 +2,12 @@
 import logging
 import threading
 
+import events
 import polls
 from database import SessionLocal
 
 log = logging.getLogger("uvicorn.error")
-JOBS = [polls.remind]
+JOBS = [events.remind, polls.remind]
 EVERY_SECONDS = 300
 
 

@@ -465,8 +465,43 @@ dialog[open] .modal-card{translate:0 0;animation:sheet-in .62s var(--spring)}
 .poll-people h4{margin:0 0 7px;font-size:15px}.poll-people>div{display:flex;flex-wrap:wrap;gap:7px}
 .poll-answers{display:grid;gap:8px}
 .stepper{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}.stepper span{flex:1}.stepper b{min-width:66px;text-align:center}.stepper .icon-button{width:42px;height:42px;padding:0;font-size:22px;flex:none}.stepper .icon-button:disabled{opacity:.35}
+label.stepper{display:flex;color:var(--text)}label.stepper .switch{margin:0}
 .danger-text{color:var(--red)}
 #homePolls:not(:empty){margin-bottom:12px}#homePolls small{display:block;font-weight:500;color:var(--muted);font-size:13px}
+
+/* Kalender */
+.calendar{padding:14px 12px 12px;margin-bottom:20px}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cal-head .icon-button{width:40px;height:40px;padding:0;display:grid;place-items:center}
+#calTitle{background:none;border:0;color:var(--text);font-size:18px;font-weight:800;padding:8px 14px}
+.cal-days,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr)}
+.cal-days span{text-align:center;font-size:12px;font-weight:600;color:var(--muted);padding:4px 0}
+.cal-grid button{position:relative;height:44px;padding:0 0 7px;background:none;border:0;color:var(--text);font-size:16px;font-weight:600;border-radius:15px;font-variant-numeric:tabular-nums;transition:background .2s,scale .4s var(--spring)}
+.cal-grid button:active{scale:.88}
+.cal-grid .other{color:rgba(255,255,255,.3)}
+.cal-grid .today{color:var(--me-color,var(--yellow));font-weight:900}
+.cal-grid .picked{background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
+.cal-grid span{position:absolute;left:0;right:0;bottom:6px;display:flex;justify-content:center;gap:3px;height:5px}
+.cal-grid i{width:5px;height:5px;border-radius:9px;background:var(--tag-color)}
+.event{display:flex;gap:14px;margin-bottom:12px;padding:15px}
+.event-date{flex:none;width:50px;height:56px;border-radius:16px;display:grid;place-content:center;text-align:center;background:rgba(255,255,255,.09);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.event-date b{font-size:22px;line-height:1;font-weight:800}.event-date span{font-size:12px;font-weight:600;color:var(--muted);margin-top:3px}
+.event-body{flex:1;min-width:0}.event-body h3{margin:1px 0 5px;font-size:18px;line-height:1.25;overflow-wrap:anywhere;padding-right:30px}
+.event-body p{margin:3px 0;font-size:14px;color:var(--muted);display:flex;align-items:center;gap:7px;overflow-wrap:anywhere}.event-body p .ico{width:17px;height:17px}
+.event-body a{color:inherit;text-decoration:none;display:flex;align-items:center;gap:7px}
+.event .poll-menu{position:absolute;top:12px;right:12px;margin:0}
+.event-people{display:flex;background:none;border:0;padding:8px 0 10px;color:inherit}.event-face+.event-face{margin-left:-6px}
+.event-face{border-radius:99px;transition:opacity .3s}.event-face .poll-face{width:28px;height:28px}.event-face.open{opacity:.45}.event-face.no{opacity:.25;filter:grayscale(1)}
+.event-answer{display:flex;gap:8px}.event-answer .secondary{flex:1;padding:9px 8px;font-size:14px}
+.event-answer .on{background:var(--me-color,var(--yellow));color:#111;border-color:transparent}.event-answer .on.no{background:rgba(255,255,255,.2);color:var(--text)}
+.event-when{display:grid;grid-template-columns:56px 1fr auto;gap:8px;align-items:center;font-size:15px;font-weight:600}
+.event-when input{min-width:0;padding:11px 12px;-webkit-appearance:none;appearance:none}.event-when input[type=time]{width:104px}
+@media (pointer:coarse){.event-when input::-webkit-calendar-picker-indicator{display:none}.event-when input[type=time]{width:84px;text-align:center}}
+@media (max-width:350px){.event-when{grid-template-columns:48px 1fr auto;gap:6px}.event-when input{padding:11px 7px}.event-when input[type=time]{width:66px}}
+.person-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.person-chip{border:1px solid color-mix(in srgb,var(--tag-color) 45%,transparent);background:color-mix(in srgb,var(--tag-color) 14%,transparent);color:var(--text);border-radius:99px;padding:9px 15px;font-weight:700;font-size:14.5px;transition:background .2s,color .2s,scale .4s var(--spring)}
+.person-chip:active:not(:disabled){scale:.93}.person-chip[aria-pressed=true]{background:var(--tag-color);color:#111}.person-chip:disabled{cursor:default}
+.home-event-more{margin-left:0!important;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ---------- Großer Bildschirm ----------
    Bewusst derselbe Look wie am Handy: eine Spalte im Hochformat. Gescrollt wird

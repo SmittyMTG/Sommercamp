@@ -46,8 +46,11 @@ document.addEventListener("error", (e) => {
     img.nextElementSibling.classList.remove("hidden");
   } else if (img.matches(".name-avatar")) {
     const fallback = document.createElement("span");
-    fallback.className = "name-avatar name-avatar-fallback";
+    // Allein stehende Gesichter tragen die Farbe der Person, in Namens-Pillen ist sie schon da
+    const alone = !img.closest(".name-with-avatar");
+    fallback.className = alone ? "poll-face" : "name-avatar name-avatar-fallback";
     fallback.style.cssText = img.style.cssText;
+    if (alone) fallback.style.setProperty("--tag-color", img.dataset.color || "#fff");
     fallback.textContent = img.dataset.initial || "?";
     img.replaceWith(fallback);
   }
@@ -210,7 +213,7 @@ function avatarCircleHtml(username, size) {
   const avatarPath = USER_AVATARS[username];
   const style = `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.55)}px`;
   return avatarPath
-    ? `<img class="name-avatar" src="${avatarPath}" alt="" data-initial="${initial(username)}" style="${style}">`
+    ? `<img class="name-avatar" src="${avatarPath}" alt="" data-initial="${initial(username)}" data-color="${USER_COLORS[username] || ""}" style="${style}">`
     : `<span class="name-avatar name-avatar-fallback" style="${style}">${initial(username)}</span>`;
 }
 

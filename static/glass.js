@@ -332,6 +332,8 @@
 
     measure();
     new MutationObserver(run).observe(row, { subtree: true, attributes: true, attributeFilter: ["class"] });
+    // Die eigene Farbe kommt erst nach dem Anmelden dazu (--me-color am <html>)
+    new MutationObserver(run).observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
     // Schrift lädt nach oder das Fenster ändert sich: neu ausmessen.
     new ResizeObserver(measure).observe(row);
     document.fonts?.ready.then(measure);
