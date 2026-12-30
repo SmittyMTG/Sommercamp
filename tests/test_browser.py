@@ -216,7 +216,23 @@ def test_linse_mit_der_maus_ziehen(page, motion):
     page.mouse.up()
     page.wait_for_function("Number(document.querySelector('#mainNav .lens').style.getPropertyValue('--g')) === 0")
     assert page.evaluate("document.querySelector('.screen.active').id") == "screen-costs"
-    # Ein einfacher Klick springt bei „Bewegung reduzieren“ weiterhin ohne Animation
+    # Auch beim einfachen Klick gleitet sie hin
     page.click("#mainNav [data-screen=home]")
-    if motion == "reduce":
-        assert lift() == 0
+    page.wait_for_function("Number(document.querySelector('#mainNav .lens').style.getPropertyValue('--g')) > .5")
+
+
+def test_linse_ruht_am_handy_bei_reduzierter_bewegung(browser, page):
+    context = browser.new_context(viewport={"width": 393, "height": 852}, is_mobile=True, has_touch=True,
+                                  reduced_motion="reduce", storage_state=page.context.storage_state())
+    try:
+        phone = context.new_page()
+        phone.goto(URL)
+        phone.wait_for_selector("#mainNav .lens")
+        phone.evaluate("""() => { window.top_g = 0; const l = document.querySelector('#mainNav .lens');
+            new MutationObserver(() => { top_g = Math.max(top_g, Number(l.style.getPropertyValue('--g'))); }).observe(l, { attributes: true }); }""")
+        phone.tap("#mainNav [data-screen=costs]")
+        phone.wait_for_timeout(400)
+        assert phone.evaluate("document.querySelector('.screen.active').id") == "screen-costs"
+        assert phone.evaluate("top_g") == 0
+    finally:
+        context.close()
