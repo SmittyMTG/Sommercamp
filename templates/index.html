@@ -99,6 +99,12 @@
       <section id="screen-polls" class="screen">
         <div class="section-heading"><div><h2>Umfragen</h2></div></div>
         <div id="pollEmpty" class="empty-state hidden"><p>Noch keine Umfragen.</p></div>
+        <div id="pollIndex" class="hidden">
+          <input type="search" id="pollSearch" placeholder="Umfragen durchsuchen" aria-label="Umfragen durchsuchen" autocomplete="off" enterkeyhint="search">
+          <div id="pollIndexList" class="card group"></div>
+          <button type="button" id="pollIndexMore" class="link-button hidden"></button>
+          <p id="pollNoHit" class="empty-state hidden">Nichts gefunden.</p>
+        </div>
         <div id="pollList"></div>
       </section>
 

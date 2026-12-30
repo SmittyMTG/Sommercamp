@@ -6,10 +6,51 @@
   const CHECK = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.500l4 4 8-9"/></svg>`;
   const DOTS = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.900"/><circle cx="12" cy="12" r="1.900"/><circle cx="19" cy="12" r="1.900"/></g></svg>`;
   const cards = new Map();
+  const search = document.getElementById("pollSearch");
+  const INDEX_ROWS = 5;
+  let wholeIndex = false;
+  let indexShown = "";
   let polls = [];
   let busy = 0;
 
   const limitText = (p) => p.max_choices === 1 ? "Eine Antwort" : p.max_choices ? `Bis zu ${p.max_choices} Antworten` : "Beliebig viele Antworten";
+
+  const dayText = (p) => new Date(p.created_at).toLocaleDateString("de-DE", { day: "numeric", month: "short", year: "numeric" });
+
+  // "Käse" findet man auch mit "kase", die Reihenfolge der Wörter ist egal
+  const plain = (text) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ß/g, "ss");
+  function matches(p, words) {
+    const text = plain([p.question, p.creator, ...p.options.map((o) => o.text)].join(" "));
+    return words.every((w) => text.includes(w));
+  }
+
+  // Inhaltsverzeichnis: Antippen springt zur Karte darunter, die Suche filtert beides
+  function renderIndex() {
+    const words = plain(search.value).split(/\s+/).filter(Boolean);
+    const hits = polls.filter((p) => matches(p, words));
+    const visibleIds = new Set(hits.map((p) => p.id));
+    for (const [id, card] of cards) card.classList.toggle("hidden", !visibleIds.has(id));
+    document.getElementById("pollIndex").classList.toggle("hidden", polls.length < 2);
+    document.getElementById("pollNoHit").classList.toggle("hidden", hits.length > 0);
+    const rows = wholeIndex || words.length ? hits : hits.slice(0, INDEX_ROWS);
+    const html = rows.map((p) => `<button type="button" class="group-row clickable" data-poll="${p.id}"><span><b>${escapeHtml(p.question)}</b>
+      <small>${dayText(p)} · ${p.closed ? "Beendet" : p.voted ? "Abgestimmt" : `<em>Deine Stimme fehlt</em>`}</small></span></button>`).join("");
+    if (html !== indexShown) {
+      indexShown = html;
+      const box = document.getElementById("pollIndexList");
+      box.innerHTML = html;
+      box.classList.toggle("hidden", !html);
+    }
+    const more = document.getElementById("pollIndexMore");
+    more.classList.toggle("hidden", words.length > 0 || hits.length <= INDEX_ROWS);
+    more.textContent = wholeIndex ? "Weniger anzeigen" : `Alle ${hits.length} anzeigen`;
+  }
+  search.addEventListener("input", renderIndex);
+  document.getElementById("pollIndexMore").addEventListener("click", () => { wholeIndex = !wholeIndex; renderIndex(); });
+  document.getElementById("pollIndexList").addEventListener("click", (e) => {
+    const id = e.target.closest("[data-poll]")?.dataset.poll;
+    if (id) cards.get(Number(id))?.scrollIntoView({ block: "center", behavior: "smooth" });
+  });
 
   const face = (name) => USER_AVATARS[name] ? avatarCircleHtml(name, 24)
     : `<span class="poll-face" style="--tag-color:${USER_COLORS[name] || "#fff"}">${initial(name)}</span>`;
@@ -39,7 +80,7 @@
 
   function update(card, p) {
     card.classList.toggle("closed", p.closed);
-    card.querySelector(".poll-meta>span:last-child").textContent = p.closed ? "Beendet" : limitText(p);
+    card.querySelector(".poll-meta>span:last-child").textContent = [p.imported && `Aus WhatsApp, ${dayText(p)}`, p.closed ? "Beendet" : limitText(p)].filter(Boolean).join(" · ");
     p.options.forEach((o) => {
       const row = card.querySelector(`[data-id="${o.id}"]`);
       row.classList.toggle("mine", o.mine);
@@ -67,10 +108,15 @@
     for (const [id, card] of cards) if (!seen.has(id)) { card.remove(); cards.delete(id); }
     document.getElementById("pollEmpty").classList.toggle("hidden", polls.length > 0);
 
-    todos.set("polls", polls.filter((p) => !p.closed && !p.voted).map((p) => ({
-      title: p.question, text: `${p.creator} fragt`,
-      open: () => { goToScreen("polls"); cards.get(p.id)?.scrollIntoView({ block: "center" }); },
-    })));
+    renderIndex();
+
+    // Nach einem Schwung aus WhatsApp soll Home nicht volllaufen
+    const waiting = polls.filter((p) => !p.closed && !p.voted);
+    todos.set("polls", waiting.length > 3 ? [{ title: `${waiting.length} Umfragen offen`, text: "Deine Stimme fehlt noch", open: () => goToScreen("polls") }]
+      : waiting.map((p) => ({
+        title: p.question, text: `${p.creator} fragt`,
+        open: () => { search.value = ""; renderIndex(); goToScreen("polls"); cards.get(p.id)?.scrollIntoView({ block: "center" }); },
+      })));
   }
 
   async function load() {
@@ -150,13 +196,16 @@
     });
   }
 
-  function create() {
+  async function create() {
+    const { users } = await fetchUsersAndMe();
     openModal({
       eyebrow: "Umfrage",
       title: "Neue Umfrage",
       submitLabel: "Erstellen",
       bodyHtml: `
+        <label class="stepper"><span>Aus WhatsApp nachtragen</span><input type="checkbox" class="switch" id="pollOld"></label>
         <label>Frage<input type="text" id="pollQuestion" maxlength="140" autocomplete="off"></label>
+        <label id="pollDayRow" class="hidden">Gefragt am<input type="date" id="pollDay" max="${new Date().toLocaleDateString("sv-SE")}"></label>
         <div class="poll-answers"><div class="eyebrow">Antworten</div></div>
         <div class="stepper"><span>Wie viele darf man ankreuzen?</span>
           <button type="button" class="icon-button" aria-label="Weniger">−</button><b aria-live="polite">1</b><button type="button" class="icon-button" aria-label="Mehr">+</button></div>
@@ -166,7 +215,13 @@
         error.classList.add("hidden");
         modalSubmit.disabled = true;
         try {
-          await api("/api/polls", "POST", { question: document.getElementById("pollQuestion").value, options: answers(), max_choices: limit() });
+          const question = document.getElementById("pollQuestion").value;
+          if (old.checked) {
+            const day = document.getElementById("pollDay").value;
+            if (!day) throw new Error("Bitte das Datum eingeben");
+            const options = rows().map((r) => ({ text: r.querySelector("input").value.trim(), user_ids: [...r.querySelectorAll('[aria-pressed="true"]')].map((c) => Number(c.dataset.id)) }));
+            await api("/api/polls/import", "POST", { question, day, max_choices: limit(), options: options.filter((o) => o.text) });
+          } else await api("/api/polls", "POST", { question, options: answers(), max_choices: limit() });
           closeModal();
           await load();
         } catch (err) {
@@ -179,6 +234,8 @@
     const box = modalBody.querySelector(".poll-answers");
     const value = modalBody.querySelector(".stepper b");
     const [less, more] = modalBody.querySelectorAll(".stepper button");
+    const old = document.getElementById("pollOld");
+    const rows = () => [...box.querySelectorAll(".poll-answer")];
     let max = 1;
     const inputs = () => [...box.querySelectorAll("input")];
     const answers = () => inputs().map((i) => i.value.trim()).filter(Boolean);
@@ -197,12 +254,30 @@
       input.autocomplete = "off";
       input.placeholder = `Antwort ${inputs().length + 1}`;
       input.setAttribute("aria-label", input.placeholder);
-      box.append(input);
+      const row = document.createElement("div");
+      row.className = "poll-answer";
+      row.innerHTML = `<div class="person-chips hidden">${users.map((u) => `<button type="button" class="person-chip" data-id="${u.id}" style="--tag-color:${u.color || "#fff"}" aria-pressed="false">${escapeHtml(u.username)}</button>`).join("")}</div>`;
+      row.prepend(input);
+      box.append(row);
     }
+    // Wer was gewählt hat, nur beim Nachtragen und nur unter ausgefüllten Antworten
+    const showPeople = () => rows().forEach((r) => r.querySelector(".person-chips").classList.toggle("hidden", !old.checked || !r.querySelector("input").value.trim()));
+    old.addEventListener("change", () => {
+      document.getElementById("pollDayRow").classList.toggle("hidden", !old.checked);
+      showPeople();
+    });
+    box.addEventListener("click", (e) => {
+      const chip = e.target.closest(".person-chip");
+      if (!chip) return;
+      const on = chip.getAttribute("aria-pressed") !== "true";
+      if (on && limit() === 1) box.querySelectorAll(`[data-id="${chip.dataset.id}"]`).forEach((c) => c.setAttribute("aria-pressed", "false"));
+      chip.setAttribute("aria-pressed", String(on));
+    });
     addRow(); addRow();
     // Im letzten Feld getippt: gleich das nächste anbieten
     box.addEventListener("input", () => {
       if (inputs().at(-1).value.trim() && inputs().length < 12) addRow();
+      showPeople();
       show();
     });
     box.addEventListener("keydown", (e) => {

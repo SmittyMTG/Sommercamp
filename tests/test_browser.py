@@ -251,7 +251,9 @@ def test_linse_gleitet_von_home_zu_mehr(page, hold):
     page.mouse.down()
     page.wait_for_timeout(hold)
     page.mouse.up()
-    page.wait_for_function("Number(document.querySelector('#mainNav .lens').style.getPropertyValue('--g')) === 0 && document.querySelector('#screen-more.active')")
+    page.wait_for_selector("#screen-more.active")
+    # Erst wenn sie angekommen ist: Vor dem ersten Bild steht --g auch auf 0
+    page.wait_for_function("(end) => path.length && Math.abs(path.at(-1) - end) < 2 && Number(document.querySelector('#mainNav .lens').style.getPropertyValue('--g')) === 0", arg=end)
     path = page.evaluate("path")
     between = [x for x in path if start + 20 < x < end - 20]
     # Auf ausgelasteten Rechnern kommen nur wenige Bilder, ein Sprung hätte gar keins dazwischen
@@ -313,3 +315,34 @@ def test_linse_rutscht_schon_beim_druecken(browser, page, touch):
         near("polls")
     finally:
         context.close()
+
+
+def test_umfrage_aus_whatsapp_und_suche(page):
+    page.set_viewport_size({"width": 320, "height": 640})
+    page.click("#mainNav [data-screen=polls]")
+    page.click("#addPollButton")
+    page.fill("#pollQuestion", "Käsefondue oder Raclette?")
+    page.fill("[placeholder='Antwort 1']", "Fondue")
+    assert not page.is_visible(".poll-answer .person-chips")
+    page.click("label:has(#pollOld)")
+    page.fill("[placeholder='Antwort 2']", "Raclette")
+    chip = lambda answer, name: page.locator(".poll-answer", has=page.locator(f"[placeholder='Antwort {answer}']")).locator(f".person-chip:has-text('{name}')")
+    chip(1, "Tom").click()
+    chip(2, "Tom").click()  # nur eine Antwort erlaubt: wandert mit
+    assert chip(1, "Tom").get_attribute("aria-pressed") == "false"
+    page.click("#modalSubmit")
+    page.wait_for_selector("#pollError", state="visible")  # Datum fehlt
+    page.fill("#pollDay", "2026-03-12")
+    page.click("#modalSubmit")
+    page.wait_for_function("!modal.open")
+    page.wait_for_function("document.querySelectorAll('#pollList .poll').length === 2")
+    assert "Aus WhatsApp, 12. März 2026" in page.inner_text("#pollList")
+    shown = lambda: page.locator("#pollList .poll:not(.hidden)").count()
+    page.fill("#pollSearch", "raclette kase")
+    assert shown() == 1 and page.locator("#pollIndexList [data-poll]").count() == 1
+    page.click("#pollIndexList [data-poll]")
+    page.fill("#pollSearch", "gibtsnicht")
+    assert shown() == 0 and page.is_visible("#pollNoHit")
+    page.fill("#pollSearch", "")
+    assert shown() == 2
+    assert not page.evaluate("(() => { const s = document.querySelector('.app-shell'); return s.scrollWidth > s.clientWidth })()")

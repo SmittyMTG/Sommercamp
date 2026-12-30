@@ -141,7 +141,8 @@ Base.metadata.create_all(bind=engine)
 def _ensure_column(table: str, column: str, ddl_type: str, default_sql: str = ""):
     with engine.connect() as conn:
         existing = {row[1] for row in conn.exec_driver_sql(f"PRAGMA table_info({table})")}
-        if column not in existing:
+        # Fehlt die ganze Tabelle, legt create_all sie gleich vollständig an
+        if existing and column not in existing:
             conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {ddl_type} {default_sql}")
             conn.commit()
 
@@ -157,6 +158,7 @@ _ensure_column("users", "ui_state", "TEXT")
 _ensure_column("users", "notify_off", "TEXT")
 _ensure_column("users", "iban", "TEXT")
 _ensure_column("users", "iban_name", "TEXT")
+_ensure_column("polls", "imported", "BOOLEAN", "NOT NULL DEFAULT 0")
 
 
 # Analoge Selbst-Migration für Indizes: index=True auf einer Column wirkt nur bei

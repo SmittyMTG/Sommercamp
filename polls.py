@@ -1,6 +1,6 @@
 """Umfragen: Wer fragt, legt fest, wie viele Antworten man ankreuzen darf. Alle sehen,
 wer was gewählt hat."""
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -23,6 +23,8 @@ class Poll(Base):
     max_choices = Column(Integer, nullable=False, default=1)
     closed = Column(Boolean, nullable=False, default=False)
     reminded = Column(Boolean, nullable=False, default=False)
+    # Aus WhatsApp nachgetragen: Die Stimmen hat eine Person für alle eingegeben
+    imported = Column(Boolean, nullable=False, default=False, server_default="0")
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
 
@@ -48,6 +50,18 @@ class NewPoll(BaseModel):
     max_choices: int = Field(1, ge=0)
 
 
+class OldOption(BaseModel):
+    text: str
+    user_ids: list[int] = []
+
+
+class OldPoll(BaseModel):
+    question: str = Field(max_length=140)
+    options: list[OldOption]
+    max_choices: int = Field(1, ge=0)
+    day: date
+
+
 class Vote(BaseModel):
     option_ids: list[int]
 
@@ -66,7 +80,7 @@ def list_polls(db: Session, me: User) -> list[dict]:
         if v.user_id in names:
             votes.setdefault(v.option_id, []).append(v.user_id)
     result = []
-    for p in db.query(Poll).order_by(Poll.closed, Poll.id.desc()):
+    for p in db.query(Poll).order_by(Poll.closed, Poll.created_at.desc(), Poll.id.desc()):
         rows = options.get(p.id, [])
         voted = {uid for o in rows for uid in votes.get(o.id, [])}
         result.append({
@@ -75,6 +89,7 @@ def list_polls(db: Session, me: User) -> list[dict]:
             "creator": names.get(p.creator_id, "?"),
             "max_choices": p.max_choices,
             "closed": p.closed,
+            "imported": p.imported,
             "created_at": p.created_at.isoformat() + "Z",
             "voters": len(voted),
             "missing": [names[i] for i in names if i not in voted],
@@ -93,9 +108,9 @@ def list_polls(db: Session, me: User) -> list[dict]:
     return result
 
 
-def create_poll(db: Session, me: User, new: NewPoll) -> Poll:
-    question = new.question.strip()
-    options = list(dict.fromkeys(t.strip() for t in new.options if t.strip()))
+def _add(db: Session, me: User, question: str, options: list[str], max_choices: int, **extra) -> tuple[Poll, list[int]]:
+    """Prüft und legt an, ohne zu speichern. Liefert dazu die IDs der Antworten."""
+    question = question.strip()
     if not question:
         raise HTTPException(400, "Bitte eine Frage eingeben")
     if not 2 <= len(options) <= MAX_OPTIONS:
@@ -103,16 +118,49 @@ def create_poll(db: Session, me: User, new: NewPoll) -> Poll:
     if any(len(t) > 80 for t in options):
         raise HTTPException(400, "Eine Antwort darf höchstens 80 Zeichen haben")
     # So viele Kreuze wie Antworten heißt dasselbe wie "beliebig"
-    limit = 0 if new.max_choices >= len(options) else new.max_choices
-    poll = Poll(question=question, creator_id=me.id, max_choices=limit)
+    limit = 0 if max_choices >= len(options) else max_choices
+    poll = Poll(question=question, creator_id=me.id, max_choices=limit, **extra)
     db.add(poll)
     db.flush()
+    ids = []
     for text in options:
-        db.add(PollOption(poll_id=poll.id, text=text))
+        option = PollOption(poll_id=poll.id, text=text)
+        db.add(option)
         db.flush()
+        ids.append(option.id)
+    return poll, ids
+
+
+def create_poll(db: Session, me: User, new: NewPoll) -> Poll:
+    options = list(dict.fromkeys(t.strip() for t in new.options if t.strip()))
+    poll, _ = _add(db, me, new.question, options, new.max_choices)
     db.commit()
     others = [i for (i,) in db.query(User.id).filter(User.id != me.id)]
-    push.notify(db, others, "poll", f"{me.username} fragt", question, "polls", f"poll-{poll.id}")
+    push.notify(db, others, "poll", f"{me.username} fragt", poll.question, "polls", f"poll-{poll.id}")
+    return poll
+
+
+def import_poll(db: Session, me: User, old: OldPoll) -> Poll:
+    """Trägt eine Umfrage aus WhatsApp samt Stimmen nach. Sie bleibt offen, aber niemand
+    bekommt eine Meldung oder Erinnerung: Es können viele auf einmal sein."""
+    if not date(2009, 1, 1) <= old.day <= datetime.utcnow().date() + timedelta(days=1):
+        raise HTTPException(400, "Das Datum liegt in der Zukunft oder zu weit zurück")
+    options = [(o.text.strip(), set(o.user_ids)) for o in old.options if o.text.strip()]
+    texts = [text for text, _ in options]
+    if len(set(texts)) < len(texts):
+        raise HTTPException(400, "Eine Antwort kommt doppelt vor")
+    names = dict(db.query(User.id, User.username))
+    chosen = [uid for _, people in options for uid in people]
+    if not set(chosen) <= set(names):
+        raise HTTPException(400, "Diese Person gibt es nicht")
+    if old.max_choices:
+        for uid in set(chosen):
+            if chosen.count(uid) > old.max_choices:
+                raise HTTPException(400, f"{names[uid]} hat mehr als {old.max_choices} angekreuzt")
+    noon = datetime(old.day.year, old.day.month, old.day.day, 12)
+    poll, ids = _add(db, me, old.question, texts, old.max_choices, created_at=noon, imported=True, reminded=True)
+    db.add_all(PollVote(poll_id=poll.id, option_id=i, user_id=uid) for i, (_, people) in zip(ids, options) for uid in sorted(people))
+    db.commit()
     return poll
 
 
@@ -164,6 +212,11 @@ def get_polls(me: User = Depends(current_user), db: Session = Depends(get_db)):
 @router.post("")
 def post_poll(new: NewPoll, me: User = Depends(current_user), db: Session = Depends(get_db)):
     return {"id": create_poll(db, me, new).id}
+
+
+@router.post("/import")
+def post_old_poll(old: OldPoll, me: User = Depends(current_user), db: Session = Depends(get_db)):
+    return {"id": import_poll(db, me, old).id}
 
 
 @router.put("/{poll_id}/vote")

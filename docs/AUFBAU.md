@@ -30,6 +30,8 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
   kommenden Termine ohne Bild. Das Modell macht aus dem Titel Suchbegriffe, `photos.py` sucht damit gemeinfreie Fotos
   bei Openverse, das Modell wählt aus den Treffern. Ohne Anmeldung sind dort zehn Suchen am Tag frei, der Rest wird
   nachgeholt. Heikle Themen, Fehler und Ausfälle ergeben das Standardbild. Ohne `OLLAMA_URL` ist alles aus.
+- **Alte Umfragen:** `polls.import_poll` trägt eine Umfrage aus WhatsApp samt Datum und Stimmen nach, ohne Meldung und
+  Erinnerung. Sie bleibt offen und ist als „Aus WhatsApp“ gekennzeichnet, weil eine Person die Stimmen für alle eingibt.
 - **IBAN:** Freiwillig im Profil, mit Kontoinhaber. Alle Angemeldeten sehen sie unter Offen, ändern kann jeder nur
   die eigene. Der Server prüft die Prüfziffer. KI-Tools bekommen sie nicht.
 - **Fehler in Fenstern:** Wirft `onSubmit` in `openModal()` einen Fehler, steht er unten im Fenster. Doppelte Tipps

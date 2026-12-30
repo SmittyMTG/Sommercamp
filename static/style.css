@@ -467,7 +467,11 @@ dialog[open] .modal-card{translate:0 0;animation:sheet-in .62s var(--spring)}
 .poll-note{margin:10px 0 0}
 .poll .home-more{margin-top:10px}
 .poll-people h4{margin:0 0 7px;font-size:15px}.poll-people>div{display:flex;flex-wrap:wrap;gap:7px}
-.poll-answers{display:grid;gap:8px}
+.poll-answers{display:grid;gap:8px}.poll-answer .person-chips{margin:8px 0 6px}
+#pollIndex{margin-bottom:18px}#pollSearch{margin-bottom:12px;-webkit-appearance:none;appearance:none}
+#pollIndexList .group-row{min-height:60px}#pollIndexList span{min-width:0}#pollIndexList :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pollIndexList small{margin-top:2px;color:var(--muted);font-size:13px;font-weight:500}#pollIndexList em{color:var(--me-color,var(--yellow))}
+#pollIndexMore{margin:10px 2px 0}
 .stepper{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}.stepper span{flex:1}.stepper b{min-width:66px;text-align:center}.stepper .icon-button{width:42px;height:42px;padding:0;font-size:22px;flex:none}.stepper .icon-button:disabled{opacity:.35}
 label.stepper{display:flex;color:var(--text)}label.stepper .switch{margin:0}
 .danger-text{color:var(--red)}
