@@ -4,20 +4,20 @@
 <div class="card login-card">
         <h2>{{ app }} verbinden</h2>
         <p class="muted">{{ app }} kann dann in deinem Namen Termine, Umfragen und Ausgaben ansehen und eintragen.</p>
-        {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+        {% if error %}<div class="alert">{{ error }}</div>{% endif %}
         <form method="post" action="/oauth/authorize">
             {% for key, value in ask.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">
             {% endfor %}
             {% if username %}
             <p>Angemeldet als <b>{{ username }}</b></p>
             {% else %}
-            <div class="mb-3">
-                <label for="username" class="form-label">Name</label>
-                <input type="text" class="form-control" id="username" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" required>
+            <div>
+                <label for="username">Name</label>
+                <input type="text" id="username" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" required>
             </div>
-            <div class="mb-3">
-                <label for="password" class="form-label">Passwort</label>
-                <input type="password" class="form-control" id="password" name="password" autocomplete="current-password" required>
+            <div>
+                <label for="password">Passwort</label>
+                <input type="password" id="password" name="password" autocomplete="current-password" required>
             </div>
             {% endif %}
             <button type="submit" class="primary" name="decision" value="yes">Erlauben</button>

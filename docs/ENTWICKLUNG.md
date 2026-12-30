@@ -18,7 +18,7 @@ Meldungen aufs Handy und die Installation als App gehen nur über HTTPS, also er
 Jeder Lauf bekommt eine leere Wegwerf-Datenbank. `login("Tom")` ergibt einen angemeldeten Client,
 `sent` sammelt die Meldungen, statt sie zu verschicken. Einzelne Tests: `tools/test.sh -k geld`.
 
-Safaris Engine unter Linux ersetzt kein echtes iPhone: Tempo, Push und Installation dort prüfen.
+Safaris Engine unter Linux zeichnet ohne Grafikkarte keine Unschärfe, Glas sieht dort durchsichtig aus. Sie ersetzt kein echtes iPhone: Tempo, Push und Installation dort prüfen.
 
 ## Live stellen
 

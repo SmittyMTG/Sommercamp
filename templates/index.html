@@ -13,9 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png?v=2">
   <link rel="manifest" href="/static/manifest.json?v=2">
   <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-180.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..900&family=Outfit:wght@400..800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/static/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css?v={{ static_version('style.css') }}">
   <title>Sommercamp 2026</title>
   <script>
@@ -52,7 +50,7 @@
         </div>
 
         <article class="card home-card clickable" data-goto="calendar">
-          <h2 class="home-card-title"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8 3v4M16 3v4"/></svg>Dein nächstes Event</h2>
+          <h2 class="home-card-title"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8 3v4M16 3v4"/></svg>Dein nächster Termin</h2>
           <img class="home-event-img" src="/static/event-kueste.jpg" width="734" height="230" alt="">
           <div id="homeEvent" class="hidden"></div>
           <div id="homeCamp">
@@ -114,7 +112,7 @@
           <button type="button" class="list-card clickable menu-row" data-goto="assistant"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l1.900 5.100a2.500 2.500 0 0 0 1.500 1.500l5.100 1.900-5.100 1.900a2.500 2.500 0 0 0-1.500 1.500L12 20.500l-1.900-5.100a2.500 2.500 0 0 0-1.500-1.500L3.500 12l5.100-1.900a2.500 2.500 0 0 0 1.500-1.500z"/></svg><span>KI verbinden</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></svg></button>
           <button type="button" class="list-card clickable menu-row" data-goto="display"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 8h9M18 8h2.500M3.500 16H6M11.500 16h9"/><circle cx="15.300" cy="8" r="2.700"/><circle cx="8.700" cy="16" r="2.700"/></svg><span>Darstellung</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></svg></button>
           <button type="button" class="list-card clickable menu-row hidden" id="moreUsers"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20c.6-3.700 3-5.500 6.500-5.500s5.900 1.800 6.500 5.500M15.500 5.300a3.500 3.500 0 0 1 0 6.400M18 14.900c2 .8 3.200 2.500 3.500 5.100"/></svg><span>Nutzer verwalten</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></svg></button>
-          <button type="button" class="list-card clickable menu-row" data-goto="costs" data-goto-view="log"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 6.500h12M8.500 12h12M8.500 17.500h12M4 6.500h.01M4 12h.01M4 17.500h.01"/></svg><span>Log</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></svg></button>
+          <button type="button" class="list-card clickable menu-row" data-goto="costs" data-goto-view="log"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 6.500h12M8.500 12h12M8.500 17.500h12M4 6.500h.01M4 12h.01M4 17.500h.01"/></svg><span>Verlauf</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></svg></button>
         </div>
       </section>
 
@@ -226,13 +224,13 @@
       <!-- ============ COSTS ============ -->
       <section id="screen-costs" class="screen">
         <div class="section-heading">
-          <div><h2>Kosten & Schulden</h2></div>
+          <div><h2>Finanzen</h2></div>
         </div>
 
         <div class="filter-row two-row" id="costsViewRow">
           <button type="button" class="filter active" data-view="entry">Ausgaben</button>
           <button type="button" class="filter" data-view="open">Offen</button>
-          <button type="button" class="filter" data-view="log">Log</button>
+          <button type="button" class="filter" data-view="log">Verlauf</button>
         </div>
 
         <div id="costsViewEntry" class="costs-view">
@@ -256,9 +254,7 @@
             <h3>Offen</h3>
             <div id="balanceHero" class="balance-chip"></div>
           </div>
-          <p class="muted">Minimale Anzahl an Überweisungen, um alle offenen Schulden auszugleichen.
-            <button type="button" id="explainSettlementsBtn" class="link-button">Wie kommt das zustande?</button>
-          </p>
+          <button type="button" id="explainSettlementsBtn" class="link-button">Wie kommt das zustande?</button>
 
           <div id="moneyFlowCard" class="card money-flow-card hidden">
             <div id="moneyFlowDiagram" class="money-flow-diagram"></div>
@@ -270,7 +266,7 @@
         </div>
 
         <div id="costsViewLog" class="costs-view hidden">
-          <h3>Log</h3>
+          <h3>Verlauf</h3>
           <select id="expenseLogFilterSelect" class="sort-select">
             <option value="">Alle</option>
             <option value="expense_created">Erstellt</option>
@@ -316,6 +312,7 @@
         <button type="button" id="modalClose" class="icon-button" aria-label="Schließen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/></svg></button>
       </div>
       <div id="modalBody" class="form-stack"></div>
+      <p id="modalError" class="error-text modal-error hidden" role="alert"></p>
       <div class="modal-actions">
         <button type="button" id="modalCancel" class="secondary">Abbrechen</button>
         <button type="submit" id="modalSubmit" class="primary">Speichern</button>

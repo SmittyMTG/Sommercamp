@@ -111,7 +111,7 @@
 
   function renderTodos() {
     todos.set("events", upcoming().filter((e) => e.mine === "open").map((e) => ({
-      title: e.title, text: `Bist du dabei? ${when(e, { weekday: "short", day: "numeric", month: "short" })}`,
+      title: e.title, text: `${text(e.start, { weekday: "short", day: "numeric", month: "short" })}${e.all_day ? "" : `, ${e.start.slice(11)} Uhr`} · Bist du dabei?`,
       open: () => {
         picked = e.start.slice(0, 10);
         month = new Date(day(picked).getFullYear(), day(picked).getMonth(), 1);

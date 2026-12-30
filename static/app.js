@@ -180,6 +180,7 @@ async function api(path, method = "GET", body) {
 }
 
 const UI_ICONS = {
+  down: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>`,
   close: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/></svg>`,
   check: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 12.500l4.300 4.300L18.500 7.500"/></svg>`,
   edit: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l.9-3.800L15.800 5.300a1.900 1.900 0 0 1 2.700 0l.2.2a1.900 1.900 0 0 1 0 2.700L8.800 18.100z"/></svg>`,
@@ -320,6 +321,7 @@ function openModal({ eyebrow, title, bodyHtml, onSubmit, submitLabel, danger, in
   modalTitle.textContent = title || "";
   modalBody.innerHTML = bodyHtml || "";
   modalSubmitHandler = onSubmit;
+  showModalError("");
   modalSubmit.textContent = submitLabel || "Speichern";
 
   modal.classList.toggle("delete-dialog", !!danger);
@@ -411,12 +413,28 @@ modal.addEventListener("cancel", async (e) => {
   }
 });
 
+// Wirft der Handler einen Fehler, steht er unten im Fenster und nichts geht verloren.
+// Ein zweiter Tipp, während noch gespeichert wird, legt nichts doppelt an.
 modalForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (modalSubmitHandler) {
+  if (!modalSubmitHandler || modalSubmit.disabled) return;
+  modalSubmit.disabled = true;
+  showModalError("");
+  try {
     await modalSubmitHandler();
+  } catch (err) {
+    showModalError(err instanceof TypeError ? "Keine Verbindung. Bitte noch einmal versuchen." : err.message);
+  } finally {
+    modalSubmit.disabled = false;
   }
 });
+
+function showModalError(text) {
+  const el = document.getElementById("modalError");
+  el.textContent = text;
+  el.classList.toggle("hidden", !text);
+  if (text) el.scrollIntoView({ block: "nearest" });
+}
 
 // Scrollposition debounced mitschreiben (nicht bei jedem Pixel), damit beim
 // nächsten Login/Reload exakt wieder dort weitergemacht werden kann.
@@ -644,7 +662,7 @@ function adminUsersModalBodyHtml(users) {
             ${avatarCircleHtml(u.username, 32)}
             <div class="list-card-text">
               <p class="list-card-title user-name-title" data-user-id="${u.id}">${escapeHtml(u.username)}</p>
-              <p class="list-card-meta">${escapeHtml(u.role || "user")}</p>
+              ${isAdminRole(u.role) ? `<p class="list-card-meta">Admin</p>` : ""}
               <p class="error-text hidden rename-user-error"></p>
             </div>
           </div>
@@ -667,9 +685,7 @@ function adminUsersModalBodyHtml(users) {
       </div>
       <div class="checkbox-group" data-live-save>
         <div class="eyebrow">Neuen Nutzer anlegen</div>
-        <label>Nutzername
-          <input type="text" id="newUserUsernameInput" maxlength="40">
-        </label>
+        <input type="text" id="newUserUsernameInput" maxlength="40" placeholder="Name" aria-label="Name" autocomplete="off">
         <button type="button" id="createUserBtn" class="secondary compact">Nutzer anlegen</button>
         <p class="error-text hidden new-user-error"></p>
         <div id="newUserPasswordResult" class="hidden">
@@ -763,6 +779,7 @@ async function openAdminUsersModal() {
     eyebrow: "Admin",
     title: "Nutzer verwalten",
     submitLabel: "Fertig",
+    info: true,
     bodyHtml: adminUsersModalBodyHtml(users),
     onSubmit: async () => {
       closeModal();
@@ -822,6 +839,7 @@ async function openAdminUsersModal() {
     const input = document.getElementById("newUserGeneratedPassword");
     try {
       await navigator.clipboard.writeText(input.value);
+      document.getElementById("copyNewUserPasswordBtn").textContent = "Kopiert";
     } catch (err) {
       input.select();
     }
@@ -970,9 +988,9 @@ function renderExpenseGroup(group, isAdmin, myUsername) {
     card.innerHTML = `
       <div class="list-card-text no-wrap">
         <p class="list-card-title">${escapeHtml(group.betreff)}</p>
-        <p class="list-card-meta">${formatDate(group.datum)} ${payer} ${formatEuro(group.total)}</p>
+        <p class="list-card-meta">${formatDate(group.datum)} · ${payer} · beglichen</p>
       </div>
-      <div class="list-card-actions"><span class="pill">✓ getilgt</span></div>
+      <b class="list-card-sum">${formatEuro(group.total)}</b>
     `;
     return card;
   }
@@ -987,18 +1005,17 @@ function renderExpenseGroup(group, isAdmin, myUsername) {
     expenseFilterMode === "fuer" && expenseFilterUserId !== null
       ? group.entries.find((e) => e.schuldner_id === expenseFilterUserId)
       : group.entries.find((e) => e.schuldner === myUsername);
-  const breakdownParts = [];
-  if (focusEntry) {
-    breakdownParts.push(`${escapeHtml(focusEntry.schuldner)}: ${formatEuro(focusEntry.cash)}`);
-  }
-  const breakdown = breakdownParts.join(" ");
+  const share = focusEntry
+    ? `${focusEntry.schuldner === myUsername ? "Dein Anteil" : `Anteil ${escapeHtml(focusEntry.schuldner)}`} ${formatEuro(focusEntry.cash)}`
+    : "";
 
   card.innerHTML = `
     <div class="list-card-text no-wrap">
       <p class="list-card-title">${escapeHtml(group.betreff)}</p>
-      <p class="list-card-meta">${formatDate(group.datum)} ${payer} ${formatEuro(group.total)}</p>
-      <p class="list-card-meta">${breakdown}</p>
+      <p class="list-card-meta">${formatDate(group.datum)} · ${payer} hat bezahlt</p>
+      ${share ? `<p class="list-card-meta">${share}</p>` : ""}
     </div>
+    <b class="list-card-sum">${formatEuro(group.total)}</b>
     ${
       canEdit
         ? `<div class="list-card-actions">
@@ -1017,17 +1034,15 @@ function renderExpenseGroup(group, isAdmin, myUsername) {
     card.querySelector(".delete-btn").addEventListener("click", (e) => {
       e.stopPropagation();
       openModal({
-        eyebrow: "Kosten",
-        title: `„${group.betreff}" löschen?`,
+        eyebrow: "Finanzen",
+        title: `„${group.betreff}“ löschen?`,
         bodyHtml: `<p class="muted warning-text">Die Ausgabe wird für alle Beteiligten entfernt. Das lässt sich nicht rückgängig machen.</p>`,
         submitLabel: "Löschen",
         danger: true,
         onSubmit: async () => {
-          const res = await fetch(`/api/expenses/batch/${group.batchId}`, { method: "DELETE" });
-          if (res.ok) {
-            refreshAllCostsData();
-          }
+          await api(`/api/expenses/batch/${group.batchId}`, "DELETE");
           closeModal();
+          refreshAllCostsData();
         },
       });
     });
@@ -1198,7 +1213,7 @@ async function loadBalance() {
 }
 
 function expenseModalBodyHtml(users, me, prefill = {}, readOnly = false) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString("sv-SE"); // Ortszeit, toISOString wäre nachts noch gestern
   const payerId = prefill.glaubigerId != null ? prefill.glaubigerId : me.id;
   const beneficiaryIds = prefill.beneficiaryIds || null;
   const entryAmounts = prefill.entryAmounts || {};
@@ -1261,7 +1276,7 @@ function expenseModalBodyHtml(users, me, prefill = {}, readOnly = false) {
         <div class="payer-dropdown-wrap">
           <button type="button" id="expensePayerTrigger" class="payer-dropdown-trigger"${ro}>
             ${nameTag(payerUser.username)}
-            <span class="chevron">▾</span>
+            <span class="chevron">${UI_ICONS.down}</span>
           </button>
           <div id="expensePayerDropdown" class="payer-dropdown-list hidden">${payerOptions}</div>
         </div>
@@ -1307,7 +1322,7 @@ function updateExpenseSplitHint() {
   // die Fensterhöhe beim ersten Auswählen nicht durch neu erscheinenden Text
   // springt.
   if (fixedInputs.length === 0) {
-    hintEl.textContent = `Rest: ${formatEuro(remaining)}.`;
+    hintEl.textContent = cash ? `Rest: ${formatEuro(remaining)}` : "\u00a0";
     return;
   }
 
@@ -1365,7 +1380,7 @@ function wirePayerDropdown(users) {
       const user = users.find((u) => String(u.id) === btn.dataset.id);
       if (!user) return;
       valueInput.value = user.id;
-      trigger.innerHTML = `${nameTag(user.username)}<span class="chevron">▾</span>`;
+      trigger.innerHTML = `${nameTag(user.username)}<span class="chevron">${UI_ICONS.down}</span>`;
       dropdown.querySelectorAll(".payer-dropdown-option").forEach((o) => {
         o.classList.toggle("selected", o === btn);
       });
@@ -1408,7 +1423,9 @@ function readExpenseForm() {
     if (el.value && val > 0) fixed_amounts[el.dataset.uid] = val;
   });
 
-  if (!betreff || !cash || cash <= 0 || schuldner_ids.length === 0 || Number.isNaN(glaubiger_id)) return null;
+  if (!betreff) throw new Error("Wofür war das?");
+  if (!cash || cash <= 0) throw new Error("Bitte einen Betrag eingeben.");
+  if (!schuldner_ids.length) throw new Error("Für wen war das? Bitte mindestens eine Person antippen.");
   return { glaubiger_id, schuldner_ids, cash, betreff, datum, fixed_amounts };
 }
 
@@ -1417,24 +1434,14 @@ async function openAddExpenseModal() {
   if (!me || users.length === 0) return;
 
   openModal({
-    eyebrow: "Kosten",
+    eyebrow: "Finanzen",
     title: "Ausgabe hinzufügen",
     submitLabel: "Speichern",
     bodyHtml: expenseModalBodyHtml(users, me),
     onSubmit: async () => {
-      const form = readExpenseForm();
-      if (!form) return;
-
-      const res = await fetch("/api/expenses", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-
-      if (res.ok) {
-        closeModal();
-        refreshAllCostsData();
-      }
+      await api("/api/expenses", "POST", readExpenseForm());
+      closeModal();
+      refreshAllCostsData();
     },
   });
 
@@ -1456,7 +1463,7 @@ async function openEditExpenseModal(group, canEdit = true) {
   });
 
   openModal({
-    eyebrow: "Kosten",
+    eyebrow: "Finanzen",
     title: canEdit ? "Ausgabe bearbeiten" : "Ausgabe ansehen",
     submitLabel: "Speichern",
     bodyHtml: expenseModalBodyHtml(
@@ -1477,19 +1484,9 @@ async function openEditExpenseModal(group, canEdit = true) {
         closeModal();
         return;
       }
-      const form = readExpenseForm();
-      if (!form) return;
-
-      const res = await fetch(`/api/expenses/batch/${group.batchId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-
-      if (res.ok) {
-        closeModal();
-        refreshAllCostsData();
-      }
+      await api(`/api/expenses/batch/${group.batchId}`, "PATCH", readExpenseForm());
+      closeModal();
+      refreshAllCostsData();
     },
   });
 
@@ -1548,16 +1545,14 @@ function openConfirmSettleModal(s) {
   openModal({
     eyebrow: "Offene Zahlung",
     title: "Als überwiesen markieren?",
-    submitLabel: "Ja, überwiesen",
+    submitLabel: "Überwiesen",
     bodyHtml: `
       <p class="muted">
-        An <strong>${nameTag(s.to)}</strong>. Offen sind insgesamt ${formatEuro(s.amount)} — du kannst auch nur
-        einen Teilbetrag als überwiesen markieren, der Rest bleibt dann offen.
+        An ${nameTag(s.to)}, offen sind ${formatEuro(s.amount)}. Ein Teilbetrag geht auch.
       </p>
       <label>Überwiesener Betrag
         <input type="number" step="0.01" min="0.01" max="${s.amount}" inputmode="decimal" id="settleAmountInput" value="${s.amount.toFixed(2)}" required>
       </label>
-      <p class="muted">Der Tilgungseintrag erscheint direkt in „Ausgaben" — der Betrag gilt sofort als beglichen und die Schuld verschwindet aus „Offen".</p>
       <p id="settleModalError" class="error-text hidden"></p>
     `,
     onSubmit: async () => {
@@ -1591,16 +1586,16 @@ function openConfirmSettleModal(s) {
 
 function renderSettlementItem(s, isMine) {
   const card = document.createElement("div");
-  card.className = "list-card";
+  card.className = "list-card settlement";
   let actionHtml = "";
   if (isMine) {
-    actionHtml = `<div class="list-card-actions"><button type="button" class="tiny settle-btn">Als bezahlt markieren</button></div>`;
+    actionHtml = `<button type="button" class="secondary compact settle-btn">Als bezahlt markieren</button>`;
   }
   card.innerHTML = `
     <div class="list-card-text">
       <p class="list-card-title">${nameTag(s.from)} → ${nameTag(s.to)}</p>
-      <p class="list-card-meta">${formatEuro(s.amount)}</p>
     </div>
+    <b class="list-card-sum">${formatEuro(s.amount)}</b>
     ${actionHtml}
   `;
   if (isMine) {
@@ -2032,7 +2027,7 @@ async function loadExpenseLog() {
     renderExpenseLog();
   } catch (err) {
     if (lastExpenseLog?.length) return;
-    expenseLogListEl.innerHTML = `<div class="empty-state"><p>Log konnte nicht geladen werden.</p></div>`;
+    expenseLogListEl.innerHTML = `<div class="empty-state"><p>Verlauf konnte nicht geladen werden.</p></div>`;
   }
 }
 
@@ -2050,6 +2045,7 @@ if (expenseLogFilterSelect) {
 // Prinzip wie beim Einkaufslisten-Polling) — so ist z. B. sofort sichtbar,
 // wenn jemand anderes eine Zahlung bestätigt, ohne dass neu eingeloggt werden muss.
 function pollCostsViews() {
+  if (document.hidden) return;
   loadBalance();
   loadExpenses();
   loadOpenSettlements();
@@ -2082,7 +2078,7 @@ async function checkAppVersion() {
     const res = await fetch("/api/version");
     if (!res.ok) return;
     const data = await res.json();
-    if (data.version && data.version !== window.APP_VERSION && !modal.open) {
+    if (data.version && data.version !== window.APP_VERSION && !document.querySelector("dialog[open]") && !document.activeElement?.matches("input, textarea")) {
       location.reload();
     }
   } catch (err) {
@@ -2234,5 +2230,6 @@ document.addEventListener("DOMContentLoaded", () => {
   fetchUsersAndMe();
   pollCostsViews();
   setInterval(pollCostsViews, 3000);
+  document.addEventListener("visibilitychange", pollCostsViews);
   setInterval(checkAppVersion, 60000);
 });

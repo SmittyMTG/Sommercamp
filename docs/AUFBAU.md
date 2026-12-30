@@ -24,7 +24,11 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
 
 - **Meldungen:** `push.notify(db, user_ids, art, titel, text, ansicht, tag)` ist der einzige Einstieg.
   Arten: `money`, `event`, `poll`, `reminder`. Wer etwas selbst auslöst, bekommt keine Meldung.
-- **Zeiten:** Termine liegen als deutsche Ortszeit ohne Zeitzone in der Datenbank. Bei ganztägigen
+- **Fehler in Fenstern:** Wirft `onSubmit` in `openModal()` einen Fehler, steht er unten im Fenster. Doppelte Tipps
+  werden abgefangen.
+- **Anmeldung:** Zehn falsche Passwörter sperren einen Namen für zehn Minuten. Ein neues Passwort meldet alle
+  anderen Geräte und KI-Tools ab.
+- **Zeiten:** Protokoll-Zeiten sind UTC und gehen mit `Z` an den Browser. Termine liegen als deutsche Ortszeit ohne Zeitzone in der Datenbank. Bei ganztägigen
   Terminen ist das Ende der letzte Tag.
 - **Schulden:** `_compute_settlements` verrechnet Ketten. Schuldet Tom Mara und Mara Lena gleich viel,
   zahlt Tom direkt an Lena.

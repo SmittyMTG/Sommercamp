@@ -127,3 +127,19 @@ def test_rechenweg_beispiel(page):
     assert step() == "5" and page.is_visible(".ex-again")
     page.click("#settlementExplainNext")
     assert page.locator(".explain-example-item").count()
+
+
+def test_ausgabe_erklaert_was_fehlt(page):
+    page.click("#homeAddExpense")
+    page.fill("#expenseBetreffInput", "Eis")
+    page.fill("#expenseCashInput", "9")
+    page.click("#modalSubmit")
+    assert "Für wen" in page.inner_text("#modalError")
+    page.click(".beneficiary-chip:has-text('Mara')")
+    page.click("#modalSubmit")
+    page.wait_for_function("document.getElementById('modalError').textContent.includes('weitere Person')")
+    page.click(".beneficiary-chip:has-text('Tom')")
+    # Doppelt getippt wird trotzdem nur einmal gespeichert
+    page.evaluate("modalForm.requestSubmit(); modalForm.requestSubmit()")
+    page.wait_for_function("!modal.open")
+    assert len([e for e in page.evaluate("api('/api/expenses')") if e["betreff"] == "Eis"]) == 2

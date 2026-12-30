@@ -9,6 +9,8 @@ Dunkles, flüssiges Glas wie bei Apple. Ruhig und erwachsen, nicht verspielt.
   Block „Farbiges Glas“ in `static/style.css` mit `--hue`, `--dye` und `--glow`.
 - Die Farbe der angemeldeten Person (`--me-color`) färbt Aktives.
 - Am Computer dieselbe Hochkant-Ansicht wie am Handy.
+- Schriften (Figtree, im Diagramm Outfit) liegen in `static/fonts/`, nichts kommt von fremden Servern.
+- Beträge stehen rechts und fett, Datum und Person klein darunter.
 - Icons sind Linien-SVGs der Klasse `ico`, keine Emojis.
 - Keine Erklärtexte. Ein Knopf sagt, was er tut.
 - Die untere Leiste bleibt beim Scrollen gleich groß, die Linse darin lässt sich ziehen.

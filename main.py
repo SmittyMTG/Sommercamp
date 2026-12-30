@@ -1,4 +1,5 @@
 import json
+import math
 import re
 from contextlib import asynccontextmanager
 import secrets
@@ -25,7 +26,7 @@ from database import (
     pwd_context,
     get_db,
 )
-from auth import login, logout, get_current_user, verify_password
+from auth import get_current_user, keep_cookie, login, logout, verify_password
 import assistant
 import events
 import polls
@@ -158,7 +159,9 @@ def home(request: Request):
     user = get_current_user(request)
     if not user:
         return RedirectResponse(url="/login", status_code=303)
-    return templates.TemplateResponse("index.html", {"request": request, "user": user})
+    page = templates.TemplateResponse("index.html", {"request": request, "user": user})
+    keep_cookie(request, page, request.cookies["session_token"])
+    return page
 
 
 @app.get("/login", response_class=HTMLResponse)
@@ -178,15 +181,19 @@ def login_post(
     db: Session = Depends(get_db),
 ):
     redirect = RedirectResponse(url="/", status_code=303)
-    if login(request, redirect, username, password, db):
-        return redirect
+    try:
+        if login(request, redirect, username, password, db):
+            return redirect
+    except HTTPException:
+        return RedirectResponse(url="/login?error=2", status_code=303)
     return RedirectResponse(url="/login?error=1", status_code=303)
 
 
 @app.get("/logout")
-def logout_route(request: Request, response: Response):
+def logout_route(request: Request):
+    response = RedirectResponse(url="/login", status_code=303)
     logout(request, response)
-    return RedirectResponse(url="/login", status_code=303)
+    return response
 
 
 @app.get("/api/version")
@@ -265,6 +272,10 @@ def _generate_password() -> str:
     return secrets.token_urlsafe(9)
 
 
+def _name_taken(db: Session, name: str, except_id: int | None = None) -> bool:
+    return any(u.username.casefold() == name.casefold() for u in db.query(User).all() if u.id != except_id)
+
+
 @app.post("/api/users")
 def create_user(request: Request, payload: UserCreate, db: Session = Depends(get_db)):
     username = get_current_user(request)
@@ -274,9 +285,9 @@ def create_user(request: Request, payload: UserCreate, db: Session = Depends(get
         return JSONResponse(status_code=403, content={"error": "Nur Admins können Nutzer anlegen"})
 
     new_username = payload.username.strip()
-    if not new_username:
-        return JSONResponse(status_code=400, content={"error": "Nutzername darf nicht leer sein"})
-    if db.query(User).filter(User.username == new_username).first():
+    if not 0 < len(new_username) <= 40:
+        return JSONResponse(status_code=400, content={"error": "Der Name braucht 1 bis 40 Zeichen"})
+    if _name_taken(db, new_username):
         return JSONResponse(status_code=400, content={"error": "Diesen Nutzernamen gibt es schon"})
 
     # Admin-Rolle lässt sich (noch) nicht über die UI vergeben — neue User
@@ -341,7 +352,7 @@ def update_username(user_id: int, request: Request, payload: UsernameUpdate, db:
         return JSONResponse(status_code=400, content={"error": "Nutzername darf maximal 40 Zeichen haben"})
     if new_username == user.username:
         return {"id": user.id, "username": user.username}
-    if db.query(User).filter(User.username == new_username).first():
+    if _name_taken(db, new_username, user.id):
         return JSONResponse(status_code=400, content={"error": "Diesen Nutzernamen gibt es schon"})
 
     old_username = user.username
@@ -351,9 +362,9 @@ def update_username(user_id: int, request: Request, payload: UsernameUpdate, db:
     # database.py) — alle mitziehen, sonst würden aktive Logins ungültig
     # (sessions.username) und Berechtigungsprüfungen wie "nur der:die
     # Ersteller:in darf bearbeiten" (created_by == ...) nach dem Umbenennen
-    # plötzlich fehlschlagen. ActivityLog bleibt bewusst unverändert — das
-    # ist ein historisches Protokoll, dessen Nachrichtentexte den alten Namen
-    # ohnehin schon fest eingebettet haben.
+    # plötzlich fehlschlagen. Die Texte im ActivityLog behalten den alten Namen,
+    # nur die Zuordnung zieht mit, sonst verschwinden die eigenen Neuigkeiten.
+    db.query(ActivityLog).filter(ActivityLog.affected_username == old_username).update({"affected_username": new_username})
     db.query(UserSession).filter(UserSession.username == old_username).update({"username": new_username})
     db.query(Ausgabe).filter(Ausgabe.created_by == old_username).update({"created_by": new_username})
     db.commit()
@@ -422,6 +433,9 @@ def change_own_password(request: Request, payload: PasswordChangeRequest, db: Se
         return JSONResponse(status_code=400, content={"error": "Neues Passwort muss mindestens 8 Zeichen haben"})
 
     me.hashed_password = pwd_context.hash(payload.new_password)
+    # Wer das Passwort ändert, will oft jemanden aussperren: alles andere abmelden
+    db.query(UserSession).filter(UserSession.username == username, UserSession.token != request.cookies["session_token"]).delete()
+    db.query(assistant.OAuthToken).filter(assistant.OAuthToken.user_id == me.id).delete()
     db.commit()
     return {"ok": True}
 
@@ -476,7 +490,7 @@ def get_my_activity(request: Request, db: Session = Depends(get_db)):
     return [
         {
             "id": r.id,
-            "created_at": r.created_at.isoformat(),
+            "created_at": r.created_at.isoformat() + "Z",
             "actor": r.actor_username,
             "action": r.action,
             "message": r.message,
@@ -553,7 +567,7 @@ def get_expense_log(request: Request, db: Session = Depends(get_db)):
             "actor": e.actor_username,
             "action": e.action,
             "message": e.message,
-            "created_at": e.created_at.isoformat(),
+            "created_at": e.created_at.isoformat() + "Z",
         }
         for e in entries
     ]
@@ -603,6 +617,9 @@ def _validate_expense_payload(payload: ExpenseCreate, db: Session):
         return JSONResponse(status_code=400, content={"error": "Betreff darf nicht leer sein"})
     if len(betreff) > 40:
         return JSONResponse(status_code=400, content={"error": "Betreff darf maximal 40 Zeichen haben"})
+    if not all(math.isfinite(x) and x <= 1_000_000 for x in (payload.cash, *payload.fixed_amounts.values())):
+        return JSONResponse(status_code=400, content={"error": "Der Betrag ist zu groß"})
+    payload.cash = round(payload.cash, 2)
     if payload.cash <= 0:
         return JSONResponse(status_code=400, content={"error": "Betrag muss positiv sein"})
 
@@ -616,7 +633,7 @@ def _validate_expense_payload(payload: ExpenseCreate, db: Session):
     if beneficiary_ids == [payload.glaubiger_id]:
         return JSONResponse(
             status_code=400,
-            content={"error": "Ausgaben nur für dich selbst gibt es nicht mehr — wähle mind. eine weitere Person"},
+            content={"error": "Ausgaben brauchen mindestens eine weitere Person"},
         )
 
     valid_ids = {u.id for u in db.query(User).filter(User.id.in_(beneficiary_ids + [payload.glaubiger_id])).all()}
@@ -1171,7 +1188,7 @@ def add_payment(db: Session, username: str, payload: SettleRequest):
     # nächsten Abruf von /api/expenses/open wieder auf, da er weiterhin in die
     # Netto-Saldo-Berechnung einfließt — keine Änderung an der Verrechnung nötig.
     amount = round(payload.amount, 2) if payload.amount is not None else match
-    if amount <= 0:
+    if not math.isfinite(amount) or amount <= 0:
         return JSONResponse(status_code=400, content={"error": "Betrag muss positiv sein"})
     if amount > match + 0.005:
         return JSONResponse(

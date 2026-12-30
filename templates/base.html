@@ -16,10 +16,8 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png?v=2">
     <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png?v=2">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-180.png">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <link rel="preload" href="/static/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/static/style.css?v={{ static_version('style.css') }}">
-  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..900&family=Outfit:wght@400..800&display=swap" rel="stylesheet">
   <script>
     // Eigene Glas-Werte (Mehr > Darstellung) vor dem ersten Zeichnen setzen
     try { const g = JSON.parse(localStorage.getItem("glass")); if (g) { const s = document.documentElement.style; s.setProperty("--blur", g.milk * 0.24 + "px"); s.setProperty("--tint", 1 - g.clear / 100); } } catch {}
@@ -27,10 +25,9 @@
 </head>
 <body>
     <div class="backdrop" aria-hidden="true"></div>
-    <div class="container mt-4">
+    <div class="login-wrap">
         {% block content %}{% endblock %}
     </div>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/static/glass.js?v={{ static_version('glass.js') }}" defer></script>
 </body>
 </html>

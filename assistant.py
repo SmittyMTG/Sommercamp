@@ -242,7 +242,10 @@ def _authorize(request: Request, form: dict):
         if form.get("decision") != "yes":
             return _back(ask["redirect_uri"], ask["state"], error="access_denied")
         if form.get("username"):
-            user = authenticate_user(db, form["username"].strip(), form.get("password", ""))
+            try:
+                user = authenticate_user(db, form["username"].strip(), form.get("password", ""))
+            except HTTPException as err:
+                return _page(request, ask, app, None, err.detail, err.status_code)
             if not user:
                 return _page(request, ask, app, None, "Name oder Passwort stimmt nicht", 401)
         else:
