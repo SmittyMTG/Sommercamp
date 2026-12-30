@@ -2388,39 +2388,40 @@ document.querySelectorAll("[data-goto]").forEach((el) => {
 });
 
 /* ---------- Als App installieren ---------- */
-// Android/Chrome bietet einen eigenen Installationsdialog an, iOS nur den Weg
-// über "Teilen" — dafür die passende Anleitung zeigen.
+// Wo der Browser es erlaubt (Android, Chrome/Edge am PC), installiert ein Tipp
+// direkt. iOS erlaubt das keiner Webseite, dort geht es nur über "Teilen": dann
+// erscheint eine Zeile mit genau den zwei Symbolen, die man antippen muss.
 const installButton = document.getElementById("installApp");
 const installDialog = document.getElementById("installDialog");
+// iPads geben sich als Mac aus, haben aber einen Touchscreen.
+const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const isInstalled = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const HINT_ICONS = {
+  share: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.500M8 7l4-4 4 4M8 10.500H6.500A1.500 1.500 0 0 0 5 12v7a1.500 1.500 0 0 0 1.500 1.500h11A1.500 1.500 0 0 0 19 19v-7a1.500 1.500 0 0 0-1.500-1.500H16"/></svg>`,
+  add: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="3.500" width="17" height="17" rx="4.500"/><path d="M12 8v8M8 12h8"/></svg>`,
+  menu: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="12" cy="5" r="1.900"/><circle cx="12" cy="12" r="1.900"/><circle cx="12" cy="19" r="1.900"/></g></svg>`,
+};
 let installPrompt = null;
+installButton.classList.toggle("hidden", isInstalled || !(isIos || /Android/.test(navigator.userAgent)));
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   installPrompt = e;
+  installButton.classList.remove("hidden");
 });
 window.addEventListener("appinstalled", () => installButton.classList.add("hidden"));
-installButton.classList.toggle("hidden", matchMedia("(display-mode: standalone)").matches || navigator.standalone === true);
 
-function installStepsFor(ua) {
-  // iPads geben sich als Mac aus, haben aber einen Touchscreen.
-  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  if (ios && /CriOS/.test(ua)) return ["Tippe oben rechts in der Adressleiste auf <b>Teilen</b> (Quadrat mit Pfeil nach oben).", "Wähle <b>Zum Home-Bildschirm</b>. Falls es fehlt: erst auf <b>Mehr</b>.", "Tippe auf <b>Hinzufügen</b>."];
-  if (ios) return ["Tippe auf <b>Teilen</b> (Quadrat mit Pfeil nach oben). Falls du es nicht siehst: erst auf <b>•••</b>.", "Wähle <b>Zum Home-Bildschirm</b>.", "Tippe auf <b>Hinzufügen</b>."];
-  if (/Android/.test(ua)) return ["Öffne das Browsermenü (<b>⋮</b>).", "Wähle <b>App installieren</b> oder <b>Zum Startbildschirm hinzufügen</b>.", "Bestätige mit <b>Installieren</b>."];
-  return ["Klicke in der Adressleiste auf das Symbol zum <b>Installieren</b>.", "Oder öffne die Seite am Handy, dort lohnt es sich am meisten."];
-}
-
-installButton.addEventListener("click", async () => {
+installButton.addEventListener("click", () => {
   if (installPrompt) {
-    const prompt = installPrompt;
+    installPrompt.prompt();
     installPrompt = null;
-    await prompt.prompt();
     return;
   }
-  document.getElementById("installSteps").innerHTML = installStepsFor(navigator.userAgent).map((s) => `<li><span>${s}</span></li>`).join("");
+  document.getElementById("installHint").innerHTML = isIos
+    ? `${HINT_ICONS.share}<b>Teilen</b><i>→</i>${HINT_ICONS.add}<b>Zum Home-Bildschirm</b>`
+    : `${HINT_ICONS.menu}<b>Menü</b><i>→</i>${HINT_ICONS.add}<b>App installieren</b>`;
   installDialog.showModal();
 });
-installDialog.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => installDialog.close()));
-installDialog.addEventListener("click", (e) => { if (e.target === installDialog) installDialog.close(); });
+installDialog.addEventListener("click", () => installDialog.close());
 
 const savedScreen = sessionStorage.getItem("screen");
 goToScreen(document.getElementById(`screen-${savedScreen}`) ? savedScreen : "home");
