@@ -35,7 +35,8 @@ DEPLOY_USER=deploy
 APP_URL=https://...
 ```
 
-Terminbilder brauchen `OLLAMA_URL` (Adresse eines Ollama-Servers) in der Umgebung des Dienstes. Es nimmt das Modell,
+Terminbilder brauchen `OLLAMA_URL` (Adresse eines Ollama-Servers) in der Umgebung des Dienstes. Es muss Bilder
+lesen können, genommen wird das Modell,
 das dort gerade geladen ist, denn andere nutzen die Grafikkarte mit.
 
 ## Störungen

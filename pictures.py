@@ -9,8 +9,8 @@ from pathlib import Path
 from sqlalchemy import Column, ForeignKey, Integer, String
 from sqlalchemy.orm import Session
 
-import drawing
-from database import Base, SessionLocal
+import photos
+from database import Base, SessionLocal, User
 
 log = logging.getLogger("uvicorn.error")
 FOLDER = Path(__file__).resolve().parent / "static" / "uploads" / "events"
@@ -27,7 +27,8 @@ class EventPicture(Base):
 
 
 def _source(event) -> str:
-    return f"{event.title}\n{event.place}"
+    # Die Kennung vorn wechselt mit dem Verfahren, dann bekommen alle Termine ein neues Bild
+    return f"foto\n{event.title}\n{event.place}"
 
 
 def paths(db: Session) -> dict[int, tuple[str, str]]:
@@ -56,6 +57,7 @@ def refresh(db: Session) -> None:
             db.delete(picture)
     db.commit()
 
+    names = [n for (n,) in db.query(User.username)]
     today = now_berlin().replace(hour=0, minute=0, second=0, microsecond=0)
     upcoming = [e.id for e in db.query(Event.id).filter(Event.end >= today).order_by(Event.start, Event.id)]
     for event_id in upcoming:
@@ -71,10 +73,10 @@ def refresh(db: Session) -> None:
         # Vor dem langen Warten freigeben, sonst blockiert SQLite die anderen
         db.commit()
         try:
-            svg, done = drawing.draw(title, place), True
-        except drawing.Unusable as err:
-            log.warning("Bild zu Termin %s unbrauchbar: %s", event_id, err)
-            svg, done = None, tries + 1 >= MAX_TRIES
+            photo, done = photos.find(title, place, names), True
+        except photos.Unusable as err:
+            log.warning("Bild zu Termin %s: %s", event_id, err)
+            photo, done = None, tries + 1 >= MAX_TRIES
         db.expire_all()
         if not db.get(Event, event_id):
             continue  # inzwischen gelöscht
@@ -84,15 +86,15 @@ def refresh(db: Session) -> None:
             db.add(picture)
         _remove(picture)
         picture.source, picture.tries, picture.done = source, tries + 1, int(done)
-        if svg:
+        if photo:
             FOLDER.mkdir(parents=True, exist_ok=True)
             # Zufälliger Name: nicht zu erraten, und der Browser zeigt nie ein altes Bild
-            picture.file = f"{secrets.token_urlsafe(12)}.svg"
-            (FOLDER / picture.file).write_text(svg, encoding="utf-8")
+            picture.file = f"{secrets.token_urlsafe(12)}.jpg"
+            (FOLDER / picture.file).write_bytes(photo)
         db.commit()
 
 
-# Nur einer zeichnet, und es wartet höchstens ein weiterer Durchlauf
+# Nur einer sucht, und es wartet höchstens ein weiterer Durchlauf
 _pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pictures")
 _waiting = threading.Event()
 
@@ -102,14 +104,14 @@ def _run() -> None:
     try:
         with SessionLocal() as db:
             refresh(db)
-    except OSError as err:  # Modell nicht erreichbar, der nächste Durchlauf versucht es wieder
-        log.warning("Bilder: Modell nicht erreichbar (%s)", type(err).__name__)
+    except OSError as err:  # Modell oder Suche nicht erreichbar, der nächste Durchlauf versucht es wieder
+        log.warning("Bilder: gerade nicht möglich (%s: %s)", type(err).__name__, err)
     except Exception:
         log.exception("Bilder fehlgeschlagen")
 
 
 def wake(_=None) -> None:
     """Nach jeder Änderung an Terminen und alle fünf Minuten (siehe reminders.py)."""
-    if drawing.URL and not _waiting.is_set():
+    if photos.URL and not _waiting.is_set():
         _waiting.set()
         _pool.submit(_run)

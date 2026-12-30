@@ -11,7 +11,7 @@ Arbeitsverzeichnis. Es gibt keinen Build-Schritt: Was in `static/` liegt, geht s
 | `database.py` | Tabellen für Nutzer, Sitzungen, Ausgaben, Protokoll. Ergänzt fehlende Spalten beim Start |
 | `auth.py` | Anmeldung und Sitzungen per Cookie, `current_user` und Admin-Prüfung |
 | `events.py` | Termine, Zu- und Absagen, Erinnerung am Vorabend ab 18 Uhr |
-| `pictures.py`, `drawing.py` | Bilder zu kommenden Terminen, gezeichnet vom eigenen Sprachmodell |
+| `pictures.py`, `photos.py` | Fotos zu kommenden Terminen, gesucht mit dem eigenen Sprachmodell |
 | `polls.py` | Umfragen, Stimmen, Erinnerung nach einem Tag |
 | `push.py` | Meldungen aufs Handy (Web Push), Geräte und Schalter je Art |
 | `reminders.py` | Hintergrund-Schleife, ruft alle fünf Minuten die Erinnerungen auf |
@@ -27,9 +27,9 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
   Arten: `money`, `event`, `poll`, `reminder`. Wer etwas selbst auslöst, bekommt keine Meldung.
   Installieren und Meldungen einschalten bietet die App nur am Handy an (`isMobile` in `app.js`).
 - **Terminbilder:** `pictures.wake` läuft nach jeder Änderung an Terminen und alle fünf Minuten und versorgt alle
-  kommenden Termine ohne Bild, auch ältere Einträge. Das Modell liefert
-  SVG, `drawing.clean` lässt davon nur bekannte Formen übrig. Heikle Themen, Fehler und Ausfälle ergeben das
-  Standardbild. Ohne `OLLAMA_URL` ist alles aus.
+  kommenden Termine ohne Bild. Das Modell macht aus dem Titel Suchbegriffe, `photos.py` sucht damit gemeinfreie Fotos
+  bei Openverse, das Modell wählt aus den Treffern. Ohne Anmeldung sind dort zehn Suchen am Tag frei, der Rest wird
+  nachgeholt. Heikle Themen, Fehler und Ausfälle ergeben das Standardbild. Ohne `OLLAMA_URL` ist alles aus.
 - **IBAN:** Freiwillig im Profil, mit Kontoinhaber. Alle Angemeldeten sehen sie unter Offen, ändern kann jeder nur
   die eigene. Der Server prüft die Prüfziffer. KI-Tools bekommen sie nicht.
 - **Fehler in Fenstern:** Wirft `onSubmit` in `openModal()` einen Fehler, steht er unten im Fenster. Doppelte Tipps

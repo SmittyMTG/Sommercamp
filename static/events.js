@@ -102,7 +102,7 @@
     const mine = upcoming().filter((e) => e.mine && e.mine !== "no");
     home.classList.toggle("hidden", !mine.length);
     document.getElementById("homeCamp").classList.toggle("hidden", mine.length > 0);
-    // Gezeichnet vom eigenen Sprachmodell (siehe drawing.py), sonst das Standardbild
+    // Foto aus dem Internet (siehe photos.py), sonst das Standardbild
     const image = mine[0]?.picture || defaultImage;
     if (homeImage.getAttribute("src") !== image) homeImage.src = image;
     if (!mine.length) return;

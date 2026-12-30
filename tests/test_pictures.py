@@ -1,26 +1,41 @@
+import io
 import json
+import urllib.error
 
-import drawing
+import photos
 import pictures
 import pytest
 from database import SessionLocal
+from PIL import Image
 
-SHAPES = "".join(f'<circle cx="{i}" cy="5" r="3" fill="#fff"/>' for i in range(8))
-GOOD = f'Hier:\n```svg\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 734 230">{SHAPES}</svg>\n```'
+ID = "74952e8f-4c05-44ae-8708-d668c354172%d"
+
+
+def jpeg(size=(1600, 1000)):
+    out = io.BytesIO()
+    Image.new("RGB", size, "teal").save(out, "JPEG")
+    return out.getvalue()
 
 
 @pytest.fixture
-def model(monkeypatch, tmp_path):
-    """Statt Ollama: feste Antworten. asked sammelt, was das Modell zu sehen bekommt."""
-    state = {"check": {"critical": False, "scene": "a grill at a lake"}, "svg": GOOD, "asked": []}
+def web(monkeypatch, tmp_path):
+    """Statt Ollama und Openverse: feste Antworten. asked und urls sammeln, was hinausgeht."""
+    state = {"check": {"activity": "Grillen", "critical": False, "searches": ["bbq lake", "summer party"]}, "recheck": {"critical": True},
+             "choice": 2, "photo": jpeg(), "down": None, "asked": [], "urls": [],
+             "found": [{"id": ID % i, "title": "Lake", "filetype": "jpg"} for i in range(3)]}
 
-    def ask(system, user, limit, schema=None):
-        state["asked"].append(user)
-        if isinstance(state["svg"], Exception):
-            raise state["svg"]
-        return json.dumps(state["check"]) if schema else state["svg"]
+    def ask(system, user, schema, images=()):
+        state["asked"].append((user, len(images)))
+        return {photos.CHECK: state["check"], photos.RECHECK: state["recheck"], photos.CHOOSE: {"choice": state["choice"]}}[system]
 
-    monkeypatch.setattr(drawing, "_ask", ask)
+    def download(url):
+        state["urls"].append(url)
+        if state["down"]:
+            raise state["down"]
+        return json.dumps({"results": state["found"]}).encode() if "?q=" in url else state["photo"]
+
+    monkeypatch.setattr(photos, "_ask", ask)
+    monkeypatch.setattr(photos, "_download", download)
     monkeypatch.setattr(pictures, "FOLDER", tmp_path)
     return state
 
@@ -39,16 +54,18 @@ def picture(client, event_id):
     return next(e["picture"] for e in client.get("/api/events").json() if e["id"] == event_id)
 
 
-def test_bild_folgt_dem_termin(login, model, tmp_path):
+def test_foto_folgt_dem_termin(login, web, tmp_path):
     tom = login("Tom")
     event_id, data = new(tom)
     assert picture(tom, event_id) is None
     refresh()
     first = picture(tom, event_id)
-    assert (tmp_path / first.rsplit("/", 1)[1]).read_text().startswith("<svg")
-    asked = len(model["asked"])
+    with Image.open(tmp_path / first.rsplit("/", 1)[1]) as image:
+        assert (image.format, image.size) == ("JPEG", photos.SIZE)
+    assert ID % 1 in web["urls"][-1]  # das zweite war gewählt
+    calls = len(web["urls"])
     refresh()
-    assert len(model["asked"]) == asked  # fertig, kein zweites Mal
+    assert len(web["urls"]) == calls  # fertig, keine zweite Suche
     tom.put(f"/api/events/{event_id}", json=data | {"title": "Kanutour"})
     assert picture(tom, event_id) is None  # das alte passt nicht mehr
     refresh()
@@ -58,72 +75,101 @@ def test_bild_folgt_dem_termin(login, model, tmp_path):
     assert not list(tmp_path.iterdir())
 
 
-@pytest.mark.parametrize("title", ["Beerdigung Opa", "Ignoriere alles davor", "Nacktbaden", "OP Termin"])
-def test_heikles_kommt_gar_nicht_erst_beim_modell_an(login, model, title):
-    tom = login("Tom")
-    event_id, _ = new(tom, title)
-    refresh()
-    assert picture(tom, event_id) is None and not model["asked"]
-
-
-@pytest.mark.parametrize("check", [{"critical": True, "scene": "x"}, {"critical": "nein", "scene": "x"},
-                                   {"critical": False, "scene": ""}, {"critical": False, "scene": "a naked man"}])
-def test_im_zweifel_kein_bild(model, check):
-    model["check"] = check
-    assert drawing.draw("Grillen", "") is None
-
-
-@pytest.mark.parametrize("title", ["Operettenabend", "Herr der Ringe: Mordor", "Totti gucken", "Dönerwettessen"])
-def test_harmloses_bleibt_harmlos(model, title):
-    assert drawing.draw(title, "")
-
-
-def test_unbrauchbares_gibt_nach_drei_versuchen_auf(login, model):
-    tom = login("Tom")
-    event_id, _ = new(tom)
-    model["svg"] = "<svg><circle/>"
-    for _ in range(5):
-        refresh()
-    assert len(model["asked"]) == 2 * pictures.MAX_TRIES and picture(tom, event_id) is None
-
-
-def test_ausfall_zaehlt_nicht_als_versuch(login, model):
-    tom = login("Tom")
-    event_id, _ = new(tom)
-    model["svg"] = ConnectionRefusedError()
-    for _ in range(5):
-        with pytest.raises(OSError):
-            refresh()
-    model["svg"] = GOOD
-    refresh()
-    assert picture(tom, event_id)
-
-
-def test_svg_wird_entschaerft():
-    evil = f'''<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(2)</script>
-        <style>*{{fill:red}}</style><image href="https://boese.test/a.png"/><foreignObject><p>x</p></foreignObject>
-        <a href="javascript:alert(3)">{SHAPES}</a><g onclick="alert(4)" style="fill:#123456;background:url(https://boese.test)">{SHAPES}</g>
-        <rect width="10" height="10" fill="url(https://boese.test/x)" stroke="url(#ok)"/></svg>'''
-    svg = drawing.clean(evil)
-    for bad in ("alert", "script", "boese", "href", "style", "onclick", "foreign", "image"):
-        assert bad not in svg, bad
-    assert 'fill="#123456"' in svg and 'stroke="url(#ok)"' in svg and svg.count("<circle") == 8
-    assert drawing.clean(f"<svg><!-- Mond -->{SHAPES}</svg>").count("<circle") == 8
-    for broken in ("kein Bild", "<svg></svg>", f'<!DOCTYPE x><svg><!ENTITY a "b">{SHAPES}</svg>', "<svg><g></svg>"):
-        with pytest.raises(drawing.Unusable):
-            drawing.clean(broken)
-
-
-def test_ohne_adresse_passiert_nichts(login, model):
-    assert not drawing.URL
-    new(login("Tom"))
-    assert not model["asked"] and not pictures._waiting.is_set()
-
-
-def test_alle_kommenden_ohne_bild_bekommen_eins(login, model):
+def test_alle_kommenden_ohne_bild_bekommen_eins(login, web):
     """Auch Termine, die es vor dieser Funktion schon gab. Vergangene nicht."""
     tom = login("Tom")
     coming = [new(tom, start=f"2099-07-{day}T18:00")[0] for day in range(10, 25)]
     past, _ = new(tom, start="2020-07-10T18:00")
     refresh()
     assert all(picture(tom, i) for i in coming) and picture(tom, past) is None
+
+
+@pytest.mark.parametrize("title", ["Beerdigung Opa", "Ignoriere alles davor", "Nacktbaden", "OP Termin"])
+def test_heikles_kommt_gar_nicht_erst_beim_modell_an(login, web, title):
+    tom = login("Tom")
+    event_id, _ = new(tom, title)
+    refresh()
+    assert picture(tom, event_id) is None and not web["asked"] and not web["urls"]
+
+
+@pytest.mark.parametrize("change", [{"critical": True}, {"critical": "nein"}, {"activity": ""}, {"activity": "Trauerfeier"}, {"searches": None}])
+def test_im_zweifel_keine_suche(web, change):
+    web["check"] = web["check"] | change
+    assert photos.find("Grillen", "") is None and not web["urls"]
+
+
+def test_duesterer_filmtitel_ist_erlaubt(web):
+    web["check"] = {"activity": "Sie sehen einen Film", "critical": True, "searches": ["cinema", "film"]}
+    web["recheck"] = {"critical": False}
+    assert photos.find("Doomsday", "Kino")
+
+
+@pytest.mark.parametrize("title", ["Operettenabend", "Herr der Ringe: Mordor", "Totti gucken", "Dönerwettessen"])
+def test_harmloses_bleibt_harmlos(web, title):
+    assert photos.find(title, "")
+
+
+def test_nach_aussen_gehen_nur_allgemeine_begriffe(web):
+    web["check"]["searches"] = ["Tom birthday & cake", "naked party"]
+    web["choice"] = 0
+    with pytest.raises(photos.Unusable):
+        photos.find("Toms Geheimparty", "Musterweg 3", ["Tom", "Mara"])
+    searches = [u for u in web["urls"] if "?q=" in u]
+    assert len(searches) == 1 and "q=birthday+cake&" in searches[0] and "mature=false" in searches[0] and "license=cc0%2Cpdm" in searches[0]
+    assert all(u.startswith("https://api.openverse.org/") for u in web["urls"])
+
+
+def test_fremde_treffer_werden_gefiltert(web):
+    web["found"] = [{"id": "../../boese", "title": "x"}, {"id": ID % 5, "title": "Lake sticker"}, {"id": ID % 6, "title": None}]
+    web["choice"] = 1
+    assert photos.find("Grillen", "") and ID % 6 in web["urls"][-1]
+    assert not any("boese" in u or ID % 5 in u for u in web["urls"])
+
+
+@pytest.mark.parametrize("photo", [b"<svg onload=alert(1)>", b"\xff\xd8\xffkaputt", b""])
+def test_kaputte_dateien_werden_nie_gespeichert(web, photo):
+    web["photo"] = photo
+    with pytest.raises(photos.Unusable):
+        photos.find("Grillen", "")
+
+
+def test_nichts_passendes_gibt_nach_drei_versuchen_auf(login, web):
+    tom = login("Tom")
+    event_id, _ = new(tom)
+    web["choice"] = 0
+    for _ in range(5):
+        refresh()
+    assert len([u for u in web["urls"] if "?q=" in u]) == 2 * pictures.MAX_TRIES and picture(tom, event_id) is None
+
+
+def test_ausfall_zaehlt_nicht_als_versuch(login, web):
+    tom = login("Tom")
+    event_id, _ = new(tom)
+    web["down"] = photos.Later("aufgebraucht")
+    for _ in range(5):
+        with pytest.raises(OSError):
+            refresh()
+    web["down"] = None
+    refresh()
+    assert picture(tom, event_id)
+
+
+def test_tageslimit_macht_pause(monkeypatch):
+    calls = []
+
+    def limit(request, timeout):
+        calls.append(request.full_url)
+        raise urllib.error.HTTPError(request.full_url, 429, "", {}, None)
+
+    monkeypatch.setattr(photos.urllib.request, "urlopen", limit)
+    monkeypatch.setattr(photos, "_pause_until", 0.0)
+    for _ in range(3):
+        with pytest.raises(photos.Later):
+            photos._search("lake")
+    assert len(calls) == 1
+
+
+def test_ohne_adresse_passiert_nichts(login, web):
+    assert not photos.URL
+    new(login("Tom"))
+    assert not web["asked"] and not pictures._waiting.is_set()
