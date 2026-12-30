@@ -215,6 +215,17 @@ def as_user(tool, login, name):
     return tool
 
 
+def test_ueberweisung_zuruecknehmen(tool, login):
+    tool.call("add_expense", title="Bier", amount=40, people=["Mara"], paid_by="Tom")
+    tool.call("record_payment", to="Tom")
+    payment = next(e for e in tool.call("list_expenses")["ausgaben"] if e["art"] == "Rückzahlung")["id"]
+    as_user(tool, login, "Smitty")
+    assert "sag Mara Bescheid" in tool.call("delete_payment", id=payment)
+    as_user(tool, login, "Mara")
+    assert tool.call("delete_payment", id=payment) == {"zurueckgenommen": True}
+    assert tool.call("list_expenses")["offene_zahlungen"] == [{"von": "Mara", "an": "Tom", "euro": 40}]
+
+
 def test_ausgabe_aendern_und_loeschen(tool, login):
     made = tool.call("add_expense", title="Pizza", amount=30, people=["Tom", "ich", "Lena"], fixed={"Tom": 20})
     assert made["anteile"] == {"Tom": 20, "Mara": 5, "Lena": 5}

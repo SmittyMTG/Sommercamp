@@ -27,6 +27,4 @@ Unter 100 Leuten braucht es keine Prüfung durch Google, dafür erscheint eine W
 
 ## Ideen aus der Feinschliff-Prüfung (noch nicht entschieden)
 
-- Eine versehentlich gemeldete Überweisung zurücknehmen. Bisher geht das nicht.
 - Passwort vergessen: Admin vergibt ein neues. Bisher geht das nur in der Datenbank.
-- Meldung, wenn jemand eine Ausgabe ändert oder löscht, an der man beteiligt ist.

@@ -56,7 +56,7 @@ mit Schlüssel, die offizielle MCP-Bibliothek in beiden Fassungen.
 | Termine | `create_event`, `update_event`, `delete_event`, `answer_event` |
 | Aufgaben | `create_task`, `update_task`, `complete_task`, `take_task`, `delete_task` |
 | Umfragen | `create_poll`, `import_poll` (aus WhatsApp), `vote`, `close_poll`, `delete_poll` |
-| Geld | `add_expense`, `update_expense`, `delete_expense`, `record_payment` |
+| Geld | `add_expense`, `update_expense`, `delete_expense`, `record_payment`, `delete_payment` |
 | Eigenes Konto | `set_color`, `set_iban`, `set_notifications` |
 | Nur Admins | `rename_person` |
 

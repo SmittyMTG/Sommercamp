@@ -52,7 +52,8 @@ def page(browser):
     page.fill("[name=password]", "test")
     page.click("button[type=submit]")
     page.wait_for_selector("#mainNav")
-    page.wait_for_timeout(800)
+    page.wait_for_selector("#curtain", state="detached")
+    page.wait_for_timeout(300)
     yield page
     context.close()
     assert not errors
@@ -219,6 +220,11 @@ def test_iban_und_passwort_im_profil(page):
     page.fill("[name=holder]", "Mara Beispiel")
     page.click("#ibanFields button")
     page.wait_for_function("document.getElementById('ibanState').textContent === '… 3000'")
+    # Profil verlassen und wieder öffnen, ohne neu zu laden
+    page.click("#profileBack")
+    page.click("#profileButton")
+    page.wait_for_timeout(300)
+    assert page.evaluate("document.getElementById('ibanState').textContent") == "… 3000"
     page.reload()
     page.wait_for_function("document.querySelector('[name=iban]').value === 'DE89 3704 0044 0532 0130 00'")
     page.click("#ibanFold .fold-toggle")
@@ -235,6 +241,14 @@ def test_iban_beim_bezahlen_kopieren(page):
     page.wait_for_function("document.querySelector('#accountList [data-copy-iban]').textContent === 'Kopiert'")
     assert page.evaluate("navigator.clipboard.readText()") == "DE89370400440532013000"
     assert not page.evaluate("(() => { const s = document.querySelector('.app-shell'); return s.scrollWidth > s.clientWidth })()")
+    # Ändert die Person ihre IBAN, steht ohne Neuladen die neue da
+
+    def changed(route):
+        response = route.fetch()
+        route.fulfill(response=response, body=response.text().replace("DE89370400440532013000", "GB82WEST12345698765432"))
+
+    page.route("**/api/users", changed)
+    page.wait_for_function("document.querySelector('#accountList .account-iban').textContent === 'GB82 WEST 1234 5698 7654 32'")
 
 
 @pytest.mark.parametrize("motion", ["no-preference", "reduce"])
@@ -426,3 +440,79 @@ def test_mehr_sitzt_oben(page):
     page.click("#mainNav [data-screen=tasks]")
     page.wait_for_selector("#screen-tasks.active")
     assert shown()
+
+
+def test_beim_laden_kommt_alles_auf_einmal(page):
+    """Der Vorhang bleibt zu, solange noch etwas lädt, aber nie ewig."""
+    waiting = []
+    page.route("**/api/expenses/open", lambda route: waiting.append(route))
+    page.reload()
+    page.wait_for_timeout(900)
+    assert waiting and page.evaluate("getComputedStyle(document.getElementById('curtain')).opacity") == "1"
+    for route in waiting:
+        route.continue_()
+    page.unroute("**/api/expenses/open")
+    page.wait_for_selector("#curtain", state="detached", timeout=1500)
+    page.route("**/api/expenses/open", lambda route: None)
+    page.reload()
+    page.wait_for_selector("#curtain", state="detached", timeout=4000)
+
+
+def test_loeschen_ohne_netz_sagt_bescheid(page):
+    page.click("#mainNav [data-screen=polls]")
+    page.locator("#pollList .poll-menu").first.click()
+    page.wait_for_timeout(600)
+    page.route("**/api/polls/*", lambda route: route.fulfill(status=403, json={"error": "Das darfst du nicht"}))
+    page.click("#pollDelete")
+    page.click("#confirmDialogOk")
+    page.wait_for_selector("#modalError >> text=Das darfst du nicht")
+    page.unroute("**/api/polls/*")
+
+
+def test_muelleimer_bei_allen_ausgaben(page):
+    """Alle Beträge stehen untereinander. Bei fremden Ausgaben steht im Fenster, wem man Bescheid sagen muss."""
+    page.click("#mainNav [data-screen=costs]")
+    page.click("#costsViewRow [data-view=entry]")
+    page.wait_for_selector("#expenseList .list-card")
+    page.wait_for_timeout(1200)  # erst messen, wenn die Karten zur Ruhe gekommen sind
+    assert page.locator("#expenseList .list-card").count() == page.locator("#expenseList .delete-btn").count()
+    assert page.evaluate("new Set([...document.querySelectorAll('#expenseList .list-card-sum')].map((b) => Math.round(b.getBoundingClientRect().right))).size") == 1
+    foreign = page.evaluate("""async () => { const all = await (await fetch('/api/expenses')).json();
+        return all.find((e) => e.status === 'offen' && e.created_by && e.created_by !== 'Mara').betreff; }""")
+    count = page.locator("#expenseList .list-card").count()
+    page.locator("#expenseList .list-card", has_text=foreign).first.locator(".delete-btn").click()
+    page.wait_for_selector("#modal >> text=/Bitte sag .+ Bescheid/")
+    page.wait_for_timeout(600)
+    page.click("#modalSubmit")
+    page.wait_for_selector("#modal", state="hidden")
+    assert page.locator("#expenseList .list-card").count() == count
+
+
+def test_ueberweisung_zuruecknehmen(page):
+    """Den Mülleimer sehen alle, bei fremden steht dort nur, wem man Bescheid sagen muss."""
+    page.evaluate("""async () => { const open = await (await fetch('/api/expenses/open')).json(); const d = open.find((x) => x.from === 'Mara');
+        const users = await (await fetch('/api/users')).json();
+        await fetch('/api/expenses/settle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to_id: users.find((u) => u.username === d.to).id, amount: 1 }) }); }""")
+    # Dieselbe Überweisung einmal so, als käme sie von Tom
+    foreign = {"on": True}
+
+    def rows(route):
+        response = route.fetch()
+        route.fulfill(response=response, json=[e | ({"glaubiger": "Tom"} if foreign["on"] and e["status"] == "getilgt" else {}) for e in response.json()])
+
+    page.route("**/api/expenses", rows)
+    page.reload()
+    page.click("#mainNav [data-screen=costs]")
+    page.click("#costsViewRow [data-view=entry]")
+    trash = page.locator("#expenseList [aria-label=Zurücknehmen]")
+    trash.click()
+    page.wait_for_selector("#modal >> text=Bitte sag Tom Bescheid")
+    page.wait_for_timeout(600)
+    page.click("#modalSubmit")
+    assert trash.count() == 1
+    foreign["on"] = False
+    page.reload()
+    trash.click()
+    page.wait_for_timeout(600)
+    page.click("#modalSubmit")
+    page.wait_for_function("!document.querySelector('#expenseList [aria-label=Zurücknehmen]')")

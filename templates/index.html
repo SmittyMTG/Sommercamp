@@ -23,6 +23,7 @@
 </head>
 <body>
   <div class="backdrop" aria-hidden="true"></div>
+  <div id="curtain" class="backdrop curtain" aria-hidden="true"></div>
   <div id="offlineBar" class="offline hidden">Keine Verbindung – geladene Inhalte bleiben sichtbar.</div>
 
   <main class="app-shell">
@@ -306,6 +307,7 @@
             <option value="expense_edited">Bearbeitet</option>
             <option value="expense_deleted">Gelöscht</option>
             <option value="payment_reported">Überwiesen</option>
+            <option value="payment_deleted">Zurückgenommen</option>
             <option value="payment_confirmed">Bestätigt (alt)</option>
           </select>
           <button type="button" id="expenseLogJumpTopBtn" class="jump-top-btn hidden">↑ Zu den neuesten Einträgen</button>

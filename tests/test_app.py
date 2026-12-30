@@ -112,6 +112,45 @@ def test_ueberweisung_aus_eigener_sicht(login, ids, db):
         check()
 
 
+def test_ueberweisung_zuruecknehmen(login, ids, sent):
+    tom, mara = login("Tom"), login("Mara")
+    tom.post("/api/expenses", json={"cash": 20, "betreff": "x", "glaubiger_id": ids["Tom"], "schuldner_ids": [ids["Mara"]]})
+    mara.post("/api/expenses/settle", json={"to_id": ids["Tom"]})
+    payment, expense = (next(e for e in mara.get("/api/expenses").json() if e["status"] == s) for s in ("getilgt", "offen"))
+    for other in (tom, login("Smitty")):  # auch kein Admin
+        answer = other.delete(f"/api/expenses/payment/{payment['id']}")
+        assert answer.status_code == 403 and "sag Mara Bescheid" in answer.json()["error"]
+    assert login().delete(f"/api/expenses/payment/{payment['id']}").status_code == 401
+    assert mara.delete(f"/api/expenses/payment/{expense['id']}").status_code == 404  # eine Ausgabe geht so nicht weg
+    assert mara.get("/api/expenses/open").json() == []
+    sent.clear()
+    assert mara.delete(f"/api/expenses/payment/{payment['id']}").status_code == 200
+    assert sent == [("money", ["Tom"], "Überweisung zurückgenommen", "Mara hat 20,00 € an dich zurückgenommen")]
+    assert [(s["from"], s["to"], s["amount"]) for s in mara.get("/api/expenses/open").json()] == [("Mara", "Tom", 20)]
+    shown = lambda name: login(name).get("/api/expenses/log").json()[0]["message"]
+    assert shown("Mara") == "Du hast die Überweisung von 20,00 € an Tom zurückgenommen"
+    assert shown("Tom") == "Mara hat die Überweisung von 20,00 € an dich zurückgenommen"
+    assert shown("Lena") == "Mara hat die Überweisung von 20,00 € an Tom zurückgenommen"
+    assert mara.delete(f"/api/expenses/payment/{payment['id']}").status_code == 404
+
+
+def test_geaenderte_ausgabe_meldet_sich_bei_beteiligten(login, ids, sent):
+    mara = login("Mara")
+    body = {"cash": 30, "betreff": "Pizza", "glaubiger_id": ids["Tom"], "schuldner_ids": [ids["Mara"], ids["Lena"], ids["Henning"]]}
+    batch = mara.post("/api/expenses", json=body).json()["batch_id"]
+    sent.clear()
+    mara.patch(f"/api/expenses/batch/{batch}", json=body)
+    assert not sent  # nichts geändert
+    mara.patch(f"/api/expenses/batch/{batch}", json=body | {"cash": 40, "schuldner_ids": [ids["Mara"], ids["Lena"]]})
+    assert {people[0]: text for _, people, _, text in sent} == {
+        "Tom": "Mara hat die Ausgabe geändert, jetzt 40,00 €",
+        "Lena": "Mara hat die Ausgabe geändert, dein Anteil: 20,00 € statt 10,00 €",
+        "Henning": "Mara hat dich herausgenommen"}
+    sent.clear()
+    mara.delete(f"/api/expenses/batch/{batch}")
+    assert sent == [("money", ["Lena", "Tom"], "Pizza", "Mara hat die Ausgabe über 40,00 € gelöscht")]
+
+
 def test_iban(login):
     tom, mara = login("Tom"), login("Mara")
     save = lambda **data: tom.patch("/api/me/iban", json=data)

@@ -19,6 +19,8 @@ Dunkles, flüssiges Glas wie bei Apple. Ruhig und erwachsen, nicht verspielt.
 - Fotos zeigen, wo es welche gibt. Kein Kreis mit Anfangsbuchstaben auf Namenskarten.
 - Bewegungen kurz und federnd. „Bewegung reduzieren“ im System wird beachtet. Ausnahme: die Linse
   am PC, denn viele PCs melden das nur wegen abgeschalteter Animationen.
+- Beim Laden liegt der Hintergrund als Vorhang (`#curtain`) über allem, bis alles da ist, höchstens 2,5 Sekunden.
+  Dann wird alles auf einmal eingeblendet. Nichts darf danach noch umspringen.
 - Bis 320 px Breite darf nichts seitlich überlaufen.
 
 Milchigkeit und Durchsicht stellt jeder unter Mehr, Darstellung ein. Startwerte: `--blur` und `--tint` in

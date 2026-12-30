@@ -7,13 +7,35 @@
 // sofort zum Login weiterleiten — statt dass Listen im Hintergrund still
 // fehlschlagen und man erst durch manuelles Neuladen merkt, dass man raus ist.
 const nativeFetch = window.fetch.bind(window);
+let openRequests = 0;
 window.fetch = async (...args) => {
-  const res = await nativeFetch(...args);
-  if (res.status === 401 && !window.location.pathname.startsWith("/login")) {
-    window.location.href = "/login";
+  openRequests++;
+  try {
+    const res = await nativeFetch(...args);
+    if (res.status === 401 && !window.location.pathname.startsWith("/login")) {
+      window.location.href = "/login";
+    }
+    return res;
+  } finally {
+    openRequests--;
   }
-  return res;
 };
+
+// Beim Laden liegt der Hintergrund als Vorhang über allem, bis nichts mehr nachlädt.
+// So springt nichts um, sondern alles ist auf einmal da. Bei schlechtem Netz geht
+// er nach 2,5 Sekunden trotzdem auf.
+(async () => {
+  const curtain = document.getElementById("curtain");
+  const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+  const latest = performance.now() + 2500;
+  // Ein Abruf löst oft den nächsten aus, deshalb kurz Ruhe abwarten
+  for (let quiet = 0; quiet < 5 && performance.now() < latest; quiet = openRequests ? 0 : quiet + 1) await pause(40);
+  const pictures = [...document.images].filter((img) => img.offsetParent && img.getBoundingClientRect().top < innerHeight);
+  await Promise.race([Promise.allSettled([document.fonts?.ready, ...pictures.map((img) => img.decode())]), pause(Math.max(0, latest - performance.now()))]);
+  curtain.style.cssText = "animation:none;pointer-events:none";
+  await curtain.animate({ opacity: [1, 0] }, { duration: 450, easing: "ease-out", fill: "forwards" }).finished;
+  curtain.remove();
+})();
 
 // Ganz oben deklariert (nicht erst im Kosten-Abschnitt), damit fetchUsersAndMe()
 // von JEDER Stelle im Skript aus sicher aufgerufen werden kann, auch von Code,
@@ -458,10 +480,19 @@ modalForm.addEventListener("submit", async (e) => {
   try {
     await modalSubmitHandler();
   } catch (err) {
-    showModalError(err instanceof TypeError ? "Keine Verbindung. Bitte noch einmal versuchen." : err.message);
+    showModalError(errorText(err));
   } finally {
     modalSubmit.disabled = false;
   }
+});
+
+const errorText = (err) => (err instanceof TypeError ? "Keine Verbindung. Bitte noch einmal versuchen." : err.message);
+
+// Auch andere Knöpfe im Fenster, etwa „Löschen“: Sonst passiert ohne Netz scheinbar einfach nichts
+window.addEventListener("unhandledrejection", (e) => {
+  if (!modal.open || !(e.reason instanceof Error)) return;
+  e.preventDefault();
+  showModalError(errorText(e.reason));
 });
 
 function showModalError(text) {
@@ -583,7 +614,7 @@ async function uploadProfilePhoto(file) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || "Foto konnte nicht gespeichert werden.");
     applyAvatarToButton(data.avatar_path);
-    const { me } = await fetchUsersAndMe();
+    const { me } = await fetchUsersAndMe(true);
     showProfilePhoto(data.avatar_path, me.username);
     askForPhoto(data.avatar_path);
     showProfileNote("Foto gespeichert.", true);
@@ -616,7 +647,7 @@ profileEl("profileColor").addEventListener("change", async (e) => {
     return;
   }
   document.documentElement.style.setProperty("--me-color", e.target.value);
-  await fetchUsersAndMe();
+  await fetchUsersAndMe(true);
   refreshAllCostsData();
 });
 
@@ -632,6 +663,8 @@ ibanFormEl.addEventListener("submit", async (e) => {
   try {
     const saved = await api("/api/me/iban", "PATCH", { iban, name: holder });
     showOwnIban(saved);
+    // Sonst stünde beim nächsten Öffnen des Profils wieder der alte Stand da
+    if (cachedMe) Object.assign(cachedMe, saved);
     setFold("iban", false);
     showProfileNote(saved.iban ? "IBAN gespeichert." : "IBAN entfernt.", true);
     appShellEl.scrollTo({ top: 0, behavior: "smooth" });
@@ -811,9 +844,7 @@ function wireAdminUserRenameButton(userId) {
         body: JSON.stringify({ username: newName }),
       });
       if (saveRes.ok) {
-        cachedUsers = null;
-        cachedMe = null;
-        await fetchUsersAndMe();
+        await fetchUsersAndMe(true);
         restoreViewMode(newName);
       } else {
         const data = await saveRes.json().catch(() => ({}));
@@ -858,9 +889,7 @@ async function openAdminUsersModal() {
         body: JSON.stringify({ color: input.value }),
       });
       if (res.ok) {
-        cachedUsers = null;
-        cachedMe = null;
-        await fetchUsersAndMe();
+        await fetchUsersAndMe(true);
       }
     });
   });
@@ -920,13 +949,14 @@ if (adminUsersButton) {
 const balanceHeroEl = document.getElementById("balanceHero");
 const expenseListEl = document.getElementById("expenseList");
 
-async function fetchUsersAndMe() {
-  if (cachedUsers && cachedMe) return { users: cachedUsers, me: cachedMe };
+// fresh: neu vom Server holen, etwa nach einer eigenen Änderung
+async function fetchUsersAndMe(fresh = false) {
+  if (!fresh && cachedUsers && cachedMe) return { users: cachedUsers, me: cachedMe };
   const [usersRes, meRes] = await Promise.all([fetch("/api/users"), fetch("/api/me")]);
-  cachedUsers = usersRes.ok ? await usersRes.json() : [];
-  cachedMe = meRes.ok ? await meRes.json() : null;
+  if (usersRes.ok) cachedUsers = await usersRes.json();
+  if (meRes.ok) cachedMe = await meRes.json();
   updateUserLookupMaps(cachedUsers);
-  return { users: cachedUsers, me: cachedMe };
+  return { users: cachedUsers || [], me: cachedMe };
 }
 
 function formatEuro(value) {
@@ -1023,9 +1053,7 @@ function groupExpenses(expenses) {
 
 function renderExpenseGroup(group, isAdmin, myUsername) {
   const card = document.createElement("div");
-  // Tilgungseinträge (status="getilgt") sind reine Buchhaltung: eigene Kachel
-  // mit "getilgt"-Pill, weder klickbar noch bearbeitbar/löschbar (kein batch_id,
-  // also greift canEdit ohnehin nicht).
+  // Überweisungen (status="getilgt") lassen sich nicht bearbeiten, nur zurücknehmen
   const isTilgung = group.status === "getilgt";
   card.className = "list-card" + (isTilgung ? "" : " clickable");
   // Ansehen darf jede:r, bearbeiten/löschen nur Admins oder wer die Ausgabe
@@ -1053,7 +1081,25 @@ function renderExpenseGroup(group, isAdmin, myUsername) {
         <p class="list-card-meta">${formatDate(group.datum)} · ${payer} · beglichen</p>
       </div>
       <b class="list-card-sum">${formatEuro(group.total)}</b>
+      <div class="list-card-actions"><button type="button" class="delete-btn" aria-label="Zurücknehmen">${TRASH_ICON_SVG}</button></div>
     `;
+    // Den Mülleimer sehen alle. Wem die Überweisung nicht gehört, erfährt, wen man fragen muss.
+    card.querySelector(".delete-btn").addEventListener("click", () => {
+      const mine = payerNames[0] === myUsername;
+      openModal({
+        eyebrow: "Finanzen",
+        title: mine ? "Überweisung zurücknehmen?" : `Bitte sag ${payerNames[0]} Bescheid`,
+        bodyHtml: `<p class="muted warning-text">${mine ? `Die ${formatEuro(group.total)} sind dann wieder offen.` : `Nur ${payer} kann diese Überweisung zurücknehmen.`}</p>`,
+        submitLabel: mine ? "Zurücknehmen" : "Verstanden",
+        danger: mine,
+        info: !mine,
+        onSubmit: async () => {
+          if (mine) await api(`/api/expenses/payment/${group.entries[0].id}`, "DELETE");
+          closeModal();
+          refreshAllCostsData();
+        },
+      });
+    });
     return card;
   }
 
@@ -1078,13 +1124,7 @@ function renderExpenseGroup(group, isAdmin, myUsername) {
       ${share ? `<p class="list-card-meta">${share}</p>` : ""}
     </div>
     <b class="list-card-sum">${formatEuro(group.total)}</b>
-    ${
-      canEdit
-        ? `<div class="list-card-actions">
-             <button type="button" class="delete-btn" aria-label="Löschen">${TRASH_ICON_SVG}</button>
-           </div>`
-        : ""
-    }
+    <div class="list-card-actions"><button type="button" class="delete-btn" aria-label="Löschen">${TRASH_ICON_SVG}</button></div>
   `;
 
   // Ganze Kachel öffnet die Detailansicht — jede:r darf ansehen, nur Admins
@@ -1092,23 +1132,24 @@ function renderExpenseGroup(group, isAdmin, myUsername) {
   // Felder (siehe openEditExpenseModal). Löschen stoppt die Propagation,
   // damit ein Klick darauf nicht zusätzlich den Dialog öffnet.
   card.addEventListener("click", () => openEditExpenseModal(group, canEdit));
-  if (canEdit) {
-    card.querySelector(".delete-btn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      openModal({
-        eyebrow: "Finanzen",
-        title: `„${group.betreff}“ löschen?`,
-        bodyHtml: `<p class="muted warning-text">Die Ausgabe wird für alle Beteiligten entfernt. Das lässt sich nicht rückgängig machen.</p>`,
-        submitLabel: "Löschen",
-        danger: true,
-        onSubmit: async () => {
-          await api(`/api/expenses/batch/${group.batchId}`, "DELETE");
-          closeModal();
-          refreshAllCostsData();
-        },
-      });
+  // Auch den Mülleimer sehen alle, wie bei Überweisungen: So stehen alle Beträge untereinander.
+  card.querySelector(".delete-btn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const owner = group.createdBy || "einem Admin";
+    openModal({
+      eyebrow: "Finanzen",
+      title: canEdit ? `„${group.betreff}“ löschen?` : `Bitte sag ${owner} Bescheid`,
+      bodyHtml: `<p class="muted warning-text">${canEdit ? "Die Ausgabe wird für alle Beteiligten entfernt. Das lässt sich nicht rückgängig machen." : `Nur ${group.createdBy ? `${escapeHtml(owner)} oder ein Admin` : "ein Admin"} kann diese Ausgabe ändern oder löschen.`}</p>`,
+      submitLabel: canEdit ? "Löschen" : "Verstanden",
+      danger: canEdit,
+      info: !canEdit,
+      onSubmit: async () => {
+        if (canEdit) await api(`/api/expenses/batch/${group.batchId}`, "DELETE");
+        closeModal();
+        if (canEdit) refreshAllCostsData();
+      },
     });
-  }
+  });
 
   return card;
 }
@@ -1707,7 +1748,8 @@ function sortSettlementsForViewer(settlements, meId) {
 async function loadOpenSettlements() {
   if (!openSettlementsListEl) return;
   try {
-    const { users, me } = await fetchUsersAndMe();
+    // Unter Finanzen immer frisch: Ändert jemand die IBAN, darf niemand mehr die alte kopieren
+    const { users, me } = await fetchUsersAndMe(document.getElementById("screen-costs").classList.contains("active"));
     const res = await fetch("/api/expenses/open");
     if (!res.ok) throw new Error("Fehler beim Laden");
     const settlements = await res.json();
@@ -2053,6 +2095,7 @@ const EXPENSE_LOG_ICONS = {
   expense_deleted: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 4h4M7 7l.8 12.500h8.400L17 7M10.300 11v5M13.700 11v5"/></svg>`,
   payment_reported: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>`,
   payment_confirmed: UI_ICONS.check,
+  payment_deleted: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5.500 5.500 0 0 1 0 11H9"/></svg>`,
 };
 
 function renderExpenseLogItem(entry) {
@@ -2162,7 +2205,7 @@ async function checkAppVersion() {
     const res = await fetch("/api/version");
     if (!res.ok) return;
     const data = await res.json();
-    if (data.version && data.version !== window.APP_VERSION && !document.querySelector("dialog[open]") && !document.activeElement?.matches("input, textarea")) {
+    if (data.version && data.version !== window.APP_VERSION && !document.querySelector("dialog[open], .fold.open") && !document.activeElement?.matches("input, textarea")) {
       location.reload();
     }
   } catch (err) {

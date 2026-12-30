@@ -555,8 +555,8 @@ def list_expenses(db: Session, me: User, a: dict):
     batches: dict[str, dict] = {}
     for r in _main().expense_rows(db):
         b = batches.setdefault(r["batch_id"] or f"row-{r['id']}", {
-            # Überweisungen lassen sich auch in der App nicht ändern, deshalb ohne id
-            "id": r["batch_id"] if r["status"] == "offen" else None, "eingetragen_von": r["created_by"],
+            # Bei Rückzahlungen eine Zahl, damit man sie nicht mit einer Ausgabe verwechselt
+            "id": r["batch_id"] if r["status"] == "offen" else r["id"], "eingetragen_von": r["created_by"],
             "datum": r["datum"], "betreff": r["betreff"], "bezahlt_von": r["glaubiger"], "euro": 0,
             "anteile": {}, "art": "Rückzahlung" if r["status"] == "getilgt" else "Ausgabe"})
         b["euro"] = round(b["euro"] + r["cash"], 2)
@@ -632,6 +632,11 @@ def record_payment(db: Session, me: User, a: dict):
     return {"eingetragen": True, "euro": result["amount"], "an": result["to"]}
 
 
+def delete_payment(db: Session, me: User, a: dict):
+    _plain(_main().remove_payment(db, me, a["id"]))
+    return {"zurueckgenommen": True}
+
+
 def _tool(run, title, description, properties=None, required=(), read=False, destructive=False, admin=False):
     return {
         "run": run, "admin": admin,
@@ -686,9 +691,10 @@ TOOLS = {t["spec"]["name"]: t for t in (
     _tool(add_expense, "Ausgabe eintragen", "Trägt eine Ausgabe ein und teilt sie gleichmäßig auf people auf. Wer selbst mitgegessen hat, gehört auch in people.", _EXPENSE, ("title", "amount", "people")),
     _tool(update_expense, "Ausgabe ändern", "Ändert nur die angegebenen Felder, id aus list_expenses. people und fixed ersetzen die ganze Liste. Nur selbst eingetragene, Admins alle.", {"id": _TEXT, **_EXPENSE}, ("id",), destructive=True),
     _tool(delete_expense, "Ausgabe löschen", "Löscht eine Ausgabe, id aus list_expenses. Nur selbst eingetragene, Admins alle.", {"id": _TEXT}, ("id",), destructive=True),
-    _tool(get_history, "Verlauf ansehen", "Wer wann welche Ausgabe eingetragen, geändert, gelöscht oder überwiesen hat, das Neueste zuerst.", {"limit": _LIMIT}, read=True),
+    _tool(get_history, "Verlauf ansehen", "Wer wann welche Ausgabe eingetragen, geändert, gelöscht, überwiesen oder zurückgenommen hat, das Neueste zuerst.", {"limit": _LIMIT}, read=True),
     _tool(record_payment, "Überweisung melden", "Hält fest, dass ICH jemandem Geld überwiesen habe. Bewegt selbst kein Geld. Nur wenn ich ausdrücklich sage, dass ich bezahlt habe. Ohne amount der ganze offene Betrag.", {
         "to": _TEXT, "amount": {"type": "number", "exclusiveMinimum": 0}}, ("to",)),
+    _tool(delete_payment, "Überweisung zurücknehmen", "Nimmt eine Überweisung zurück, die ICH versehentlich gemeldet habe, id der Rückzahlung aus list_expenses. Der Betrag ist dann wieder offen. Fremde kann niemand zurücknehmen.", {"id": _ID}, ("id",), destructive=True),
     _tool(set_color, "Farbe ändern", "Ändert meine Farbe in der App. Admins dürfen mit person auch andere ändern.", {"color": {"type": "string", "description": "Hex-Code, z. B. #ffd400"}, "person": _TEXT}, ("color",)),
     _tool(set_iban, "Eigene IBAN hinterlegen", "Hinterlegt meine IBAN, die ganze Gruppe sieht sie in der App. Leerer Text löscht sie. Nur eine IBAN nehmen, die ich selbst nenne.", {"iban": _TEXT, "name": {"type": "string", "maxLength": 70, "description": "Kontoinhaber"}}, ("iban",), destructive=True),
     _tool(set_notifications, "Meldungen einstellen", "Schaltet meine Meldungen aufs Handy je Art an oder aus: poll Umfragen, event Termine, task Aufgaben, money Geld, reminder Erinnerungen. Ohne Angabe nur der Stand.", {k: {"type": "boolean"} for k in push.KINDS}),

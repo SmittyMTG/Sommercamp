@@ -26,7 +26,7 @@ from database import (
     pwd_context,
     get_db,
 )
-from auth import get_current_user, keep_cookie, login, logout, verify_password
+from auth import current_user, get_current_user, keep_cookie, login, logout, verify_password
 import assistant
 import events
 import polls
@@ -129,7 +129,16 @@ def log_text(entry: ActivityLog, viewer: str) -> str:
             return re.sub(r" hat .+ (\S+ €) überwiesen$", r" hat dir \1 überwiesen", entry.message)
         if viewer == entry.actor_username:
             return entry.message.replace(f"{viewer} hat ", "Du hast ", 1)
+    if entry.action == "payment_deleted":
+        if viewer == entry.affected_username:
+            return re.sub(r" € an .+ zurückgenommen$", " € an dich zurückgenommen", entry.message)
+        if viewer == entry.actor_username:
+            return entry.message.replace(f"{viewer} hat ", "Du hast ", 1)
     return entry.message
+
+
+def euro_text(amount) -> str:
+    return f"{amount:.2f} €".replace(".", ",")
 
 
 # --- Schemas ---
@@ -640,7 +649,7 @@ def expense_log(db: Session, username: str) -> list[dict]:
         db.query(ActivityLog)
         .filter(ActivityLog.action.in_([
             "expense_created", "expense_edited", "expense_deleted",
-            "payment_reported", "payment_confirmed",
+            "payment_reported", "payment_confirmed", "payment_deleted",
         ]))
         .order_by(ActivityLog.created_at.desc())
         .all()
@@ -869,6 +878,8 @@ def change_expense(db: Session, me: User, batch_id: str, payload: ExpenseCreate)
     if isinstance(validated, JSONResponse):
         return validated
     glaubiger_id, beneficiary_ids, betreff, expense_date, amounts, fixed_ids = validated
+    old_payer, old_title, old_date = existing_rows[0].glaubiger_id, existing_rows[0].betreff, existing_rows[0].datum
+    old_amounts = {r.schuldner_id: float(r.cash) for r in existing_rows}
 
     # Alte Zeilen des Vorgangs ersetzen statt anzupassen — einfacher und robuster
     # als ein Zeilen-für-Zeilen-Diff, gleiche batch_id bleibt für Kontinuität erhalten.
@@ -892,6 +903,19 @@ def change_expense(db: Session, me: User, batch_id: str, payload: ExpenseCreate)
     log_action(db, me.username, None, "expense_edited", f"{me.username} hat die Ausgabe „{betreff}“ bearbeitet")
     db.commit()
 
+    # Nur speichern, ohne etwas zu ändern, ist keine Meldung wert
+    if (old_payer, old_title, old_date, old_amounts) != (glaubiger_id, betreff, expense_date, amounts):
+        for uid in {old_payer, glaubiger_id, *old_amounts, *amounts} - {me.id}:
+            before, after = old_amounts.get(uid), amounts.get(uid)
+            if after is None and before is not None:
+                text = f"{me.username} hat dich herausgenommen"
+            elif after is None:
+                text = f"{me.username} hat die Ausgabe geändert, jetzt {euro_text(sum(amounts.values()))}"
+            else:
+                was = f" statt {euro_text(before)}" if before not in (None, after) else ""
+                text = f"{me.username} hat die Ausgabe geändert, dein Anteil: {euro_text(after)}{was}"
+            push.notify(db, [uid], "money", betreff, text, "costs", f"expense-{batch_id}")
+
     return {"batch_id": batch_id, "created": len(beneficiary_ids), "amounts": amounts, "betreff": betreff}
 
 
@@ -914,6 +938,8 @@ def remove_expense(db: Session, me: User, batch_id: str):
     if not _can_manage_expense_batch(me, existing_rows):
         return JSONResponse(status_code=403, content={"error": "Du kannst nur deine eigenen Ausgaben löschen"})
     betreff = existing_rows[0].betreff
+    total = sum(float(r.cash) for r in existing_rows)
+    involved = {existing_rows[0].glaubiger_id, *(r.schuldner_id for r in existing_rows)} - {me.id}
 
     deleted = (
         db.query(Ausgabe)
@@ -922,6 +948,7 @@ def remove_expense(db: Session, me: User, batch_id: str):
     )
     log_action(db, me.username, None, "expense_deleted", f"{me.username} hat die Ausgabe „{betreff}“ gelöscht")
     db.commit()
+    push.notify(db, involved, "money", betreff, f"{me.username} hat die Ausgabe über {euro_text(total)} gelöscht", "costs", f"expense-{batch_id}")
     return {"ok": True, "deleted": deleted}
 
 
@@ -1309,6 +1336,29 @@ def add_payment(db: Session, username: str, payload: SettleRequest):
     push.notify(db, [creditor.id], "money", "Geld unterwegs", f"{me.username} hat dir {amount_str} überwiesen", "costs", f"settle-{tilgung.id}")
 
     return {"created": True, "amount": amount, "to": creditor.username}
+
+
+@app.delete("/api/expenses/payment/{payment_id}")
+def delete_payment(payment_id: int, me: User = Depends(current_user), db: Session = Depends(get_db)):
+    return remove_payment(db, me, payment_id)
+
+
+def remove_payment(db: Session, me: User, payment_id: int):
+    """Nimmt eine gemeldete Überweisung zurück (auch für assistant.py). Das darf nur, wer sie
+    gemeldet hat, auch kein Admin: Nur diese Person weiß, ob das Geld wirklich unterwegs ist."""
+    row = db.query(Ausgabe).filter(Ausgabe.id == payment_id, Ausgabe.status == "getilgt").first()
+    if not row:
+        return JSONResponse(status_code=404, content={"error": "Diese Überweisung gibt es nicht mehr"})
+    names = dict(db.query(User.id, User.username))
+    if row.glaubiger_id != me.id:
+        payer = names.get(row.glaubiger_id, "?")
+        return JSONResponse(status_code=403, content={"error": f"Bitte sag {payer} Bescheid, nur {payer} kann das zurücknehmen"})
+    to_id, to_name, amount = row.schuldner_id, names.get(row.schuldner_id, "?"), euro_text(row.cash)
+    db.delete(row)
+    log_action(db, me.username, to_name, "payment_deleted", f"{me.username} hat die Überweisung von {amount} an {to_name} zurückgenommen")
+    db.commit()
+    push.notify(db, [to_id], "money", "Überweisung zurückgenommen", f"{me.username} hat {amount} an dich zurückgenommen", "costs", f"settle-{payment_id}")
+    return {"ok": True}
 
 
 if __name__ == "__main__":

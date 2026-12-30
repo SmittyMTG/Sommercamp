@@ -47,6 +47,9 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
   anderen Geräte und KI-Tools ab.
 - **Zeiten:** Protokoll-Zeiten sind UTC und gehen mit `Z` an den Browser. Termine liegen als deutsche Ortszeit ohne Zeitzone in der Datenbank. Bei ganztägigen
   Terminen ist das Ende der letzte Tag.
+- **Überweisungen:** Zurücknehmen kann nur, wer sie gemeldet hat, auch kein Admin. Den Mülleimer sehen alle, bei
+  Ausgaben genauso. Fremden sagt er, wem man Bescheid geben muss. Geänderte und gelöschte Ausgaben melden sich bei
+  allen Beteiligten.
 - **Schulden:** `_compute_settlements` verrechnet Ketten. Schuldet Tom Mara und Mara Lena gleich viel,
   zahlt Tom direkt an Lena.
 - **Haken für Kalender:** Funktionen in `events.listeners` bekommen nach jeder Änderung die ID des Termins.

@@ -290,6 +290,9 @@ dialog{border:none;padding:0;background:transparent;overflow:visible;width:min(6
 
 /* ============ Liquid Glass ============ */
 .backdrop{position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--bg) url("bg.svg") center/cover no-repeat}
+/* Vorhang beim Laden, app.js blendet ihn aus. Die Animation öffnet ihn, falls das JavaScript nicht lädt. */
+.curtain{z-index:100;pointer-events:auto;animation:curtain-off .4s 5s forwards}
+@keyframes curtain-off{to{opacity:0;visibility:hidden}}
 
 /* Tab-Leiste: Rauchglas-Kapsel mit Linse. Die Linse zeigt eine eigene Kopie der
    Beschriftung in der Nutzerfarbe. In Ruhe liegt sie als helles Glas auf dem Tab; beim Tippen

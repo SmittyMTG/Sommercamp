@@ -207,9 +207,9 @@
   // Karten steigen beim Wechsel der Ansicht nacheinander auf. Jede Karte einzeln,
   // nicht die Ansicht als Ganzes: opacity auf einem Elternelement schaltet den
   // Weichzeichner der Karten darin ab.
-  let started = false;
   document.addEventListener("screenchange", () => {
-    if (calm.matches) return;
+    // Beim Laden blendet schon der Vorhang alles auf einmal ein (app.js)
+    if (calm.matches || document.getElementById("curtain")) return;
     const seen = [...document.querySelectorAll(".screen.active :is(.home-hello,.home-section,.card,.list-card,.view-heading-row)")]
       .filter((el) => el.offsetParent && el.getBoundingClientRect().top < innerHeight)
       .slice(0, 12);
@@ -218,10 +218,8 @@
       let easing = spring;
       try { new KeyframeEffect(null, null, { easing }); } catch { easing = "cubic-bezier(.22,1,.36,1)"; }
       el.animate({ transform: ["translateY(26px) scale(.965)", "none"] }, { ...timing, easing });
-      // Beim allerersten Aufbau nicht ausblenden: langsame Geräte zeigten sonst kurz nichts.
-      if (started) el.animate({ opacity: [0, 1] }, { ...timing, duration: 260, easing: "ease-out" });
+      el.animate({ opacity: [0, 1] }, { ...timing, duration: 260, easing: "ease-out" });
     });
-    setTimeout(() => { started = true; }, 0);
   });
 
   document.querySelectorAll(".filter-row").forEach((row) => {
