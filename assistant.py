@@ -517,7 +517,7 @@ def vote(db: Session, me: User, a: dict):
 
 
 def _task_view(t: dict) -> dict:
-    view = {k: t[k] for k in ("id", "title", "due", "private", "creator", "done")} | {"people": [p["name"] for p in t["people"]]}
+    view = {k: t[k] for k in ("id", "title", "due", "remind_at", "private", "creator", "done")} | {"people": [p["name"] for p in t["people"]]}
     return view | ({"erledigt_von": t["done_by"]} if t["done"] else {})
 
 
@@ -526,7 +526,9 @@ def list_tasks(db: Session, me: User, a: dict):
 
 
 def create_task(db: Session, me: User, a: dict):
-    data = tasks.TaskData(title=a["title"], due=a.get("due"), private=a.get("private", False), user_ids=_ids(db, a.get("people", []), me))
+    people = _ids(db, a.get("people", ["ich"] if a.get("private", True) else []), me)
+    data = tasks.TaskData(title=a["title"], due=a.get("due") or None, remind_at=a.get("remind_at") or None,
+                          private=a.get("private", set(people) == {me.id}), user_ids=people)
     return {"id": tasks.create_task(db, me, data).id, "angelegt": True}
 
 
@@ -534,9 +536,14 @@ def update_task(db: Session, me: User, a: dict):
     old = next((t for t in tasks.list_tasks(db, me) if t["id"] == a["id"]), None)
     if not old:
         raise ToolError("Diese Aufgabe gibt es nicht")
+    people, private = [p["id"] for p in old["people"]], old["private"]
+    if "people" in a:
+        # Wie im Fenster der App: Nur ich allein heißt privat, mit anderen ist sie gemeinsam
+        people = _ids(db, a["people"], me)
+        private = set(people) == {me.id} and old["creator"] == me.username
     tasks.update_task(db, me, a["id"], tasks.TaskData(
-        title=a.get("title", old["title"]), due=(a["due"] or None) if "due" in a else old["due"], private=a.get("private", old["private"]),
-        user_ids=_ids(db, a["people"], me) if "people" in a else [p["id"] for p in old["people"]]))
+        title=a.get("title", old["title"]), private=a.get("private", private), user_ids=people,
+        **{k: (a[k] or None) if k in a else old[k] for k in ("due", "remind_at")}))
     return {"geaendert": True}
 
 
@@ -660,7 +667,8 @@ _TIME = {"type": "string", "description": "Deutsche Ortszeit, z. B. 2027-07-10T1
 _PEOPLE = {"type": "array", "items": _TEXT, "description": "Namen wie in get_overview, „alle“ für alle"}
 _EVENT = {"title": _TEXT, "place": _TEXT, "start": _TIME, "end": _TIME, "all_day": {"type": "boolean"}, "people": _PEOPLE,
           "shared": {"type": "boolean", "description": "Für alle sichtbar, auch ohne Einladung"}}
-_TASK = {"title": {"type": "string", "maxLength": 120}, "people": _PEOPLE, "due": {"type": "string", "description": "Fällig am, JJJJ-MM-TT"}, "private": {"type": "boolean"}}
+_TASK = {"title": {"type": "string", "maxLength": 120}, "people": _PEOPLE, "due": {"type": "string", "description": "Fällig am, JJJJ-MM-TT"},
+         "remind_at": {"type": "string", "description": "Reminder aufs Handy, deutsche Ortszeit, z. B. 2027-07-10T18:00"}, "private": {"type": "boolean"}}
 _AMOUNT = {"type": "number", "exclusiveMinimum": 0, "description": "Gesamtbetrag in Euro"}
 _EXPENSE = {
     "title": {"type": "string", "maxLength": 40}, "amount": _AMOUNT, "people": _PEOPLE,
@@ -679,8 +687,8 @@ TOOLS = {t["spec"]["name"]: t for t in (
     _tool(delete_event, "Termin löschen", "Löscht einen Termin und sagt den Eingeladenen ab.", {"id": _ID}, ("id",), destructive=True),
     _tool(answer_event, "Zu- oder absagen", "Sagt für mich zu (coming true) oder ab.", {"id": _ID, "coming": {"type": "boolean"}}, ("id", "coming")),
     _tool(list_tasks, "Aufgaben ansehen", "Gemeinsame Aufgaben der Gruppe und meine privaten, was zuerst fällig ist oben.", {"include_done": {"type": "boolean"}}, read=True),
-    _tool(create_task, "Aufgabe anlegen", "Legt eine Aufgabe an. Wer in people steht, bekommt sie zugewiesen und eine Meldung. Ohne people ist sie frei für alle. private: nur ich sehe sie.", _TASK, ("title",)),
-    _tool(update_task, "Aufgabe ändern", "Ändert nur die angegebenen Felder. people ersetzt alle Zugewiesenen, leerer Text bei due nimmt das Datum weg. Nur eigene, Admins alle gemeinsamen.", {"id": _ID, **_TASK}, ("id",), destructive=True),
+    _tool(create_task, "Aufgabe anlegen", "Legt eine Aufgabe an. Ohne people ist sie nur für mich und privat. Wer in people steht, bekommt sie zugewiesen und eine Meldung. Leere Liste bei people: frei für alle, die ganze Gruppe sieht sie. Der Reminder geht an alle Zugewiesenen, sonst an mich.", _TASK, ("title",)),
+    _tool(update_task, "Aufgabe ändern", "Ändert nur die angegebenen Felder. people ersetzt alle Zugewiesenen, nur ich allein macht sie privat. Leerer Text bei due oder remind_at nimmt das Datum oder den Reminder weg. Nur eigene, Admins alle gemeinsamen.", {"id": _ID, **_TASK}, ("id",), destructive=True),
     _tool(complete_task, "Aufgabe abhaken", "Hakt eine Aufgabe ab, mit done false ist sie wieder offen.", {"id": _ID, "done": {"type": "boolean"}}, ("id",)),
     _tool(take_task, "Aufgabe übernehmen", "Trägt mich bei einer gemeinsamen Aufgabe ein, mit mine false wieder aus.", {"id": _ID, "mine": {"type": "boolean"}}, ("id",)),
     _tool(delete_task, "Aufgabe löschen", "Löscht eine Aufgabe für alle. Nur eigene, Admins alle gemeinsamen.", {"id": _ID}, ("id",), destructive=True),

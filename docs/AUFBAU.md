@@ -12,10 +12,10 @@ Arbeitsverzeichnis. Es gibt keinen Build-Schritt: Was in `static/` liegt, geht s
 | `auth.py` | Anmeldung und Sitzungen per Cookie, `current_user` und Admin-Prüfung |
 | `events.py` | Termine, Zu- und Absagen, Erinnerung am Vorabend ab 18 Uhr |
 | `pictures.py`, `photos.py` | Fotos zu kommenden Terminen, gesucht mit dem eigenen Sprachmodell |
-| `tasks.py` | Gemeinsame und private Aufgaben, Zuweisen, Fälligkeit |
+| `tasks.py` | Gemeinsame und private Aufgaben, Zuweisen, Deadline, Reminder |
 | `polls.py` | Umfragen, Stimmen, Erinnerung nach einem Tag |
 | `push.py` | Meldungen aufs Handy (Web Push), Geräte und Schalter je Art |
-| `reminders.py` | Hintergrund-Schleife, ruft alle fünf Minuten die Erinnerungen auf |
+| `reminders.py` | Hintergrund-Schleife, ruft die Erinnerungen auf: Aufgaben jede Minute, alles andere alle fünf |
 | `assistant.py` | MCP-Server `/mcp` samt Anmeldung (OAuth), siehe [KI-VERBINDEN.md](KI-VERBINDEN.md) |
 
 Muster: Ein Modul hat Tabellen, einfache Funktionen (`create_event(db, me, data)`) und dünne Routen
@@ -35,6 +35,9 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
   (`events.next_event`), damit beim Laden nichts umspringt. Ohne `OLLAMA_URL` ist alles aus.
 - **Aufgaben:** Gemeinsame sehen alle, jeder darf sie übernehmen und abhaken, ändern nur wer sie angelegt hat und
   Admins. Private sieht nur, wer sie angelegt hat, auch Admins nicht. Fälliges steht auch im Kalender.
+  Einen Schalter für privat gibt es nicht: Wer nur sich selbst auswählt (Standard), legt eine private an, ohne Auswahl
+  ist sie frei für alle. Der Reminder (`remind_at`) geht an alle Zugewiesenen, sonst an die Person, die sie angelegt
+  hat, und ist nach dem Verschicken leer.
 - **Zurück:** Jede Ansicht ist ein Eintrag im Verlauf (`rememberScreen` in `app.js`). Zurück führt zur vorigen Ansicht
   an dieselbe Stelle, bei offenem Fenster schließt es erst das Fenster.
 - **Alte Umfragen:** `polls.import_poll` trägt eine Umfrage aus WhatsApp samt Datum und Stimmen nach, ohne Meldung und

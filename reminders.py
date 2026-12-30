@@ -5,16 +5,22 @@ import threading
 import events
 import pictures
 import polls
+import tasks
 from database import SessionLocal
 
 log = logging.getLogger("uvicorn.error")
-JOBS = [events.remind, polls.remind, pictures.wake]
-EVERY_SECONDS = 300
+# Aufgaben haben eine genaue Uhrzeit, deshalb jede Minute. Dem Rest genügen fünf.
+JOBS = [(1, tasks.remind), (5, events.remind), (5, polls.remind), (5, pictures.wake)]
+EVERY_SECONDS = 60
 
 
 def _loop(stop: threading.Event) -> None:
+    minute = 0
     while not stop.wait(EVERY_SECONDS):
-        for job in JOBS:
+        minute += 1
+        for every, job in JOBS:
+            if minute % every:
+                continue
             try:
                 with SessionLocal() as db:
                     job(db)

@@ -13,6 +13,8 @@ Dunkles, flüssiges Glas wie bei Apple. Ruhig und erwachsen, nicht verspielt.
 - Beträge stehen rechts und fett, Datum und Person klein darunter.
 - Icons sind Linien-SVGs der Klasse `ico`, keine Emojis.
 - Keine Erklärtexte. Ein Knopf sagt, was er tut.
+- Nicht alles auf einmal: Was man selten braucht, steckt im Fenster hinter einem kleinen Glas-Knopf (`.task-options`).
+  Zugeklappt zeigt der Knopf, was eingestellt ist.
 - „Mehr“ sitzt oben neben dem Profilbild, unten sind höchstens fünf Punkte: Mehr passen am Handy nicht nebeneinander.
 - Die untere Leiste bleibt beim Scrollen gleich groß, die Linse darin lässt sich ziehen.
   Beim Drücken rutscht sie sofort zum gedrückten Punkt, die Ansicht wechselt beim Loslassen.

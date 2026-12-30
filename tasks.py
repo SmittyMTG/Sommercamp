@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Session
 
+import events
 import push
 from auth import current_user
 from database import Base, User, get_db
@@ -19,6 +20,7 @@ class Task(Base):
     id = Column(Integer, primary_key=True)
     title = Column(String(120), nullable=False)
     due = Column(Date, nullable=True, index=True)
+    remind_at = Column(DateTime, nullable=True)  # deutsche Ortszeit wie bei Terminen, nach dem Verschicken leer
     private = Column(Boolean, nullable=False, default=False)
     creator_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     done_at = Column(DateTime, nullable=True)  # leer = offen
@@ -37,6 +39,7 @@ class TaskPerson(Base):
 class TaskData(BaseModel):
     title: str
     due: date | None = None
+    remind_at: datetime | None = None
     private: bool = False
     user_ids: list[int] = []
 
@@ -60,6 +63,7 @@ def list_tasks(db: Session, me: User) -> list[dict]:
             "id": t.id,
             "title": t.title,
             "due": t.due.isoformat() if t.due else None,
+            "remind_at": t.remind_at.isoformat(timespec="minutes") if t.remind_at else None,
             "private": t.private,
             "creator": names.get(t.creator_id, "?"),
             "people": [{"id": i, "name": names[i]} for i in people.get(t.id, [])],
@@ -99,7 +103,12 @@ def _save(db: Session, me: User, task: Task, data: TaskData) -> Task:
     wanted = set() if data.private else set(data.user_ids)
     if not wanted <= {i for (i,) in db.query(User.id)}:
         raise HTTPException(400, "Diese Person gibt es nicht")
-    task.title, task.due, task.private = title, data.due, data.private
+    remind_at = data.remind_at
+    if remind_at and remind_at.tzinfo:
+        remind_at = remind_at.astimezone(events.BERLIN).replace(tzinfo=None)
+    if remind_at and remind_at != task.remind_at and remind_at <= events.now_berlin():
+        raise HTTPException(400, "Der Reminder liegt in der Vergangenheit")
+    task.title, task.due, task.remind_at, task.private = title, data.due, remind_at, data.private
     db.add(task)
     db.flush()
     before = {p.user_id: p for p in db.query(TaskPerson).filter(TaskPerson.task_id == task.id)}
@@ -149,6 +158,19 @@ def delete_task(db: Session, me: User, task_id: int) -> None:
     db.query(TaskPerson).filter(TaskPerson.task_id == task_id).delete()
     db.delete(task)
     db.commit()
+
+
+def remind(db: Session) -> None:
+    """Zur eingestellten Zeit an alle Zugewiesenen, sonst an die Person, die die Aufgabe angelegt hat."""
+    for task in db.query(Task).filter(Task.remind_at <= events.now_berlin()).all():
+        # Auch bei Erledigten leeren, sonst käme die Meldung nach, sobald jemand den Haken entfernt
+        task.remind_at = None
+        db.commit()
+        if task.done_at:
+            continue
+        people = [uid for (uid,) in db.query(TaskPerson.user_id).filter(TaskPerson.task_id == task.id)]
+        until = f"Bis {DAYS[task.due.weekday()]}, {task.due.day}.{task.due.month}." if task.due else "Deine Aufgabe"
+        push.notify(db, people or [task.creator_id], "reminder", task.title, until, "tasks", f"task-{task.id}")
 
 
 router = APIRouter(prefix="/api/tasks")

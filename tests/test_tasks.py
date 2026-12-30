@@ -1,5 +1,9 @@
 """Aufgaben: wer sie sieht, wer sie ändern darf und wer eine Meldung bekommt."""
+from datetime import datetime
+
+import events
 import pytest
+import tasks
 
 
 def new(client, **data):
@@ -64,6 +68,44 @@ def test_reihenfolge(login):
     late, none, soon, done = new(mara, due="2027-08-01"), new(mara), new(mara, due="2027-01-05"), new(mara, due="2026-01-01")
     mara.put(f"/api/tasks/{done}/done?done=true")
     assert [t["id"] for t in mara.get("/api/tasks").json()] == [soon, late, none, done]
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    def set_to(now):
+        monkeypatch.setattr(events, "now_berlin", lambda: datetime.fromisoformat(now))
+    set_to("2027-07-01T12:00")
+    return set_to
+
+
+def test_reminder_kommt_einmal_zur_richtigen_zeit(login, ids, sent, db, clock):
+    mara = login("Mara")
+    shared = new(mara, due="2027-07-09", remind_at="2027-07-08T18:30", user_ids=[ids["Tom"], ids["Lena"]])
+    new(mara, title="Geheim", private=True, remind_at="2027-07-08T16:30:00Z")  # 18:30 deutsche Zeit
+    new(mara, title="Frei", remind_at="2027-07-08T18:30")
+    done = new(mara, title="Fertig", remind_at="2027-07-08T18:30")
+    mara.put(f"/api/tasks/{done}/done?done=true")
+    assert find(login("Tom"), shared)["remind_at"] == "2027-07-08T18:30"
+    sent.clear()
+    clock("2027-07-08T18:29")
+    tasks.remind(db)
+    assert not sent
+    clock("2027-07-08T18:30")
+    tasks.remind(db)
+    expected = [("reminder", ["Lena", "Tom"], "Zelt besorgen", "Bis Fr, 9.7."), ("reminder", ["Mara"], "Geheim", "Deine Aufgabe"),
+                ("reminder", ["Mara"], "Frei", "Deine Aufgabe")]
+    assert sent == expected
+    mara.put(f"/api/tasks/{done}/done?done=false")
+    tasks.remind(db)
+    assert sent == expected and find(mara, shared)["remind_at"] is None
+
+
+def test_reminder_nicht_in_der_vergangenheit(login, clock):
+    mara = login("Mara")
+    assert mara.post("/api/tasks", json={"title": "x", "remind_at": "2027-07-01T11:59"}).status_code == 400
+    task_id = new(mara, remind_at="2027-07-02T09:00")
+    assert mara.put(f"/api/tasks/{task_id}", json={"title": "x", "remind_at": None}).status_code == 200
+    assert find(mara, task_id)["remind_at"] is None
 
 
 @pytest.mark.parametrize("data", [{"title": "  "}, {"title": "x" * 121}, {"title": "x", "user_ids": [999]}, {"title": "x", "due": "bald"}])

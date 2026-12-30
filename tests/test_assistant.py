@@ -278,7 +278,7 @@ def test_aufgaben(tool, login, sent):
     assert [s[:3] for s in sent] == [("task", ["Tom"], "Zelt")]
     assert [t["id"] for t in tool.call("get_overview")["meine_aufgaben"]] == [secret]
     tool.call("update_task", id=shared, title="Großes Zelt")
-    assert tool.call("list_tasks")[0] | {"id": 0} == {"id": 0, "title": "Großes Zelt", "due": "2027-07-09", "private": False, "creator": "Mara", "done": False, "people": ["Tom"]}
+    assert tool.call("list_tasks")[0] | {"id": 0} == {"id": 0, "title": "Großes Zelt", "due": "2027-07-09", "remind_at": None, "private": False, "creator": "Mara", "done": False, "people": ["Tom"]}
     tool.call("update_task", id=shared, due="")
     as_user(tool, login, "Tom")
     assert [(t["id"], t["due"]) for t in tool.call("list_tasks")] == [(shared, None)]
@@ -286,6 +286,17 @@ def test_aufgaben(tool, login, sent):
     assert tool.call("take_task", id=shared, mine=False) == {"uebernommen": False}
     assert tool.call("complete_task", id=shared) == {"erledigt": True} and tool.call("list_tasks") == []
     assert tool.call("list_tasks", include_done=True)[0]["erledigt_von"] == "Tom"
+
+
+def test_aufgabe_ist_ohne_angabe_privat(tool):
+    task = lambda i: next(t for t in tool.call("list_tasks") if t["id"] == i)
+    mine = tool.call("create_task", title="Pass", remind_at="2099-07-08T18:30")["id"]
+    assert (task(mine)["private"], task(mine)["remind_at"]) == (True, "2099-07-08T18:30")
+    assert not task(tool.call("create_task", title="Frei", people=[])["id"])["private"]
+    tool.call("update_task", id=mine, people=["Tom"])
+    assert (task(mine)["private"], task(mine)["people"], task(mine)["remind_at"]) == (False, ["Tom"], "2099-07-08T18:30")
+    tool.call("update_task", id=mine, people=["ich"], remind_at="")
+    assert (task(mine)["private"], task(mine)["remind_at"]) == (True, None)
 
 
 def test_eigenes_profil(tool, login):

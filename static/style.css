@@ -620,6 +620,11 @@ select{-webkit-appearance:none;appearance:none;padding-right:42px;background-ima
 .task-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px;font-size:13.5px;color:var(--muted)}.task-meta .ico{width:16px;height:16px}.task-meta .late{color:var(--red);font-weight:700}
 .task .compact{flex:none;padding:9px 13px;font-size:13.5px}.task .poll-menu{margin:0 -6px 0 0}
 .task.done .task-text>b{color:var(--muted);text-decoration:line-through}
+.task-bell{display:inline-flex;align-items:center;gap:3px}
+.task-options{display:flex;flex-wrap:wrap;gap:6px}.task-options button{display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:8px 11px;font-size:13.5px;font-weight:700;white-space:nowrap}.task-options .ico{width:16px;height:16px;flex:none}
+.task-options .set{--hue:var(--me-color,var(--yellow));--dye:30%;--glow:60%}.task-options [aria-expanded=true]{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--hue) 75%,transparent),inset 0 1.4px .7px rgba(255,255,255,.5)}
+.task-panel{animation:task-panel .3s var(--spring)}.task-panel.event-when{grid-template-columns:1fr auto}.task-panel.person-chips{margin:0}@keyframes task-panel{from{opacity:0;transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.task-panel{animation:none}}
 #taskList>.home-section:first-child{margin-top:18px}#taskList>.link-button{margin-top:12px}
 :is(#eventTasks,#eventBusy){margin-top:12px}:is(#eventTasks,#eventBusy) span{min-width:0}:is(#eventTasks,#eventBusy) :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}:is(#eventTasks,#eventBusy) small{font-weight:500;color:var(--muted);margin-top:2px}
 .cal-grid i.due{border-radius:1.5px;background:#fff}.cal-grid i.busy{background:none;box-shadow:inset 0 0 0 1.2px var(--tag-color)}

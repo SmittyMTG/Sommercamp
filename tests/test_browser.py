@@ -440,8 +440,16 @@ def test_aufgaben(page):
     page.wait_for_timeout(700)
     page.fill("#taskTitle", "Sonnencreme <b>")
     due = page.evaluate("new Date().toLocaleDateString('sv-SE')")
+    # Anfangs ist alles eingeklappt, nur man selbst ist ausgewählt
+    option = lambda key: page.locator(f"#modalBody [data-panel={key}]")
+    assert [option(k).inner_text() for k in ("Deadline", "Reminder", "People")] == ["Deadline", "Reminder", "Wer: ich"]
+    assert not page.locator(".task-panel:visible").count() and not page.query_selector("#taskPrivate")
+    option("Deadline").click()
     page.fill("#taskDue", due)
-    page.click("#modalBody .person-chip >> text=Mara")
+    option("People").click()
+    assert not page.is_visible("#taskDue") and option("Deadline").inner_text() == "Heute"
+    page.click("#modalBody .person-chip >> text=Tom")
+    assert option("People").inner_text() == "Wer: ich +1"
     page.click("#modalSubmit")
     row("Sonnencreme <b>").get_by_text("Heute").wait_for()
     # Fälliges steht auch im Kalender und führt zurück zur Aufgabe
@@ -451,14 +459,25 @@ def test_aufgaben(page):
     page.click("#eventTasks >> text=Sonnencreme")
     row("Sonnencreme").locator(".task-check").click()
     page.wait_for_selector(".task.done >> text=Sonnencreme")
-    # Privat: keine Personen zur Auswahl
+    # Ohne weitere Angaben privat, mit Reminder
     page.click("#addTaskButton")
     page.wait_for_timeout(700)
     page.fill("#taskTitle", "Geheim")
-    page.check("#taskPrivate")
-    assert not page.is_visible("#taskPeople")
+    option("Reminder").click()
+    page.fill("#taskRemindDay", page.evaluate("new Date(Date.now() + 864e5).toLocaleDateString('sv-SE')"))
+    assert option("Reminder").inner_text() == "Morgen, 09:00"
     page.click("#modalSubmit")
     row("Geheim").locator("[aria-label=Privat]").wait_for()
+    row("Geheim").get_by_text("Morgen, 09:00").wait_for()
+    # Beim Bearbeiten steht alles wieder da, ohne Auswahl ist sie frei für alle
+    row("Geheim").locator(".poll-menu").click()
+    page.wait_for_timeout(700)
+    assert [option(k).inner_text() for k in ("Deadline", "Reminder", "People")] == ["Deadline", "Morgen, 09:00", "Wer: ich"]
+    option("People").click()
+    page.click("#modalBody .person-chip >> text=Mara")
+    assert option("People").inner_text() == "Wer: frei"
+    page.click("#modalSubmit")
+    row("Geheim").get_by_text("Übernehmen").wait_for()
 
 
 def test_mehr_sitzt_oben(page):
