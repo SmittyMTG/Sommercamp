@@ -73,7 +73,7 @@ function goToScreen(name, opts = {}) {
     const shell = document.querySelector(".app-shell");
     if (shell) shell.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
   }
-  const isSubpage = name === "profile" || name === "display";
+  const isSubpage = ["profile", "display", "notify"].includes(name);
   document.querySelectorAll("#mainNav .filter").forEach((b) => {
     // Unterseiten haben keinen eigenen Reiter, sie gehören zu "Mehr".
     b.classList.toggle("active", b.dataset.screen === (isSubpage ? "more" : name));

@@ -225,3 +225,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Schlüssel und Zugangsdaten, liegen nur auf dem Server
+*.pem
+secrets.json

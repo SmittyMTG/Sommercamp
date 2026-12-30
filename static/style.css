@@ -432,7 +432,7 @@ dialog[open] .modal-card{translate:0 0;animation:sheet-in .62s var(--spring)}
 .switch:checked{background:var(--me-color,var(--yellow))}.switch:checked::after{translate:20px 0}
 .switch:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #notifyKinds{margin-top:14px;transition:opacity .3s}#notifyKinds.off .group-row{opacity:.45}
-.home-notify{margin-bottom:14px;padding:10px 10px 10px 16px;justify-content:flex-start;font-weight:700}.home-notify .ico{color:var(--me-color,var(--yellow))}.home-notify .link-button{margin-left:auto;color:var(--muted);text-decoration:none}
+.home-notify{margin-bottom:14px;padding:10px 10px 10px 16px;justify-content:flex-start;font-weight:700}.home-notify .ico{color:var(--me-color,var(--yellow))}.home-notify span{flex:1;min-width:0}.home-notify .icon-button{width:36px;height:36px;padding:0;flex:none}.home-notify .primary{padding:10px 18px}
 
 /* ---------- Großer Bildschirm ----------
    Bewusst derselbe Look wie am Handy: eine Spalte im Hochformat. Gescrollt wird

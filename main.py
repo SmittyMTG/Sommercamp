@@ -15,6 +15,8 @@ from sqlalchemy import func, and_
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from database import (
+    Base,
+    engine,
     User,
     UserSession,
     Ausgabe,
@@ -23,6 +25,7 @@ from database import (
     get_db,
 )
 from auth import login, logout, get_current_user, verify_password
+import push
 import uvicorn
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -30,7 +33,11 @@ STATIC_DIR = BASE_DIR / "static"
 AVATAR_DIR = STATIC_DIR / "uploads" / "avatars"
 AVATAR_DIR.mkdir(parents=True, exist_ok=True)
 
+# Tabellen der eigenständigen Module (push.py, …) anlegen.
+Base.metadata.create_all(bind=engine)
+
 app = FastAPI()
+app.include_router(push.router)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
@@ -55,8 +62,8 @@ SERVER_START_TIME = int(dt.now().timestamp())
 
 
 def app_version() -> str:
-    files = [STATIC_DIR / "app.js", STATIC_DIR / "glass.js", STATIC_DIR / "edges.js", STATIC_DIR / "style.css", BASE_DIR / "templates" / "index.html"]
-    parts = [str(int(f.stat().st_mtime)) for f in files if f.exists()]
+    files = [*sorted(STATIC_DIR.glob("*.js")), STATIC_DIR / "style.css", BASE_DIR / "templates" / "index.html"]
+    parts = [str(int(f.stat().st_mtime)) for f in files]
     parts.append(str(SERVER_START_TIME))
     return "-".join(parts)
 
@@ -691,6 +698,10 @@ def create_expense(
         f"{payer_name} hat {total_str} für „{betreff}“ bezahlt",
     )
     db.commit()
+    author = db.query(User).filter(User.username == username).first()
+    for uid in set(beneficiary_ids) - {glaubiger_id, author.id}:
+        share = f"{amounts[uid]:.2f} €".replace(".", ",")
+        push.notify(db, [uid], "money", betreff, f"{payer_name} hat bezahlt, dein Anteil: {share}", "costs", f"expense-{batch_id}")
 
     return {"created": len(created), "amounts": amounts, "betreff": betreff, "batch_id": batch_id}
 
@@ -1155,6 +1166,7 @@ def settle_expenses(
         f"{me.username} hat gemeldet, {creditor.username} {amount_str} überwiesen zu haben",
     )
     db.commit()
+    push.notify(db, [creditor.id], "money", "Geld unterwegs", f"{me.username} hat dir {amount_str} überwiesen", "costs", f"settle-{tilgung.id}")
 
     return {"created": True, "amount": amount, "to": creditor.username}
 

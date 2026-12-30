@@ -2,7 +2,7 @@ from fastapi import Depends, HTTPException, status, Request, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from sqlalchemy.orm import Session
 from passlib.context import CryptContext
-from database import SessionLocal, User, UserSession
+from database import SessionLocal, User, UserSession, get_db
 from fastapi.responses import RedirectResponse
 import secrets
 
@@ -69,3 +69,12 @@ def get_current_user(request: Request):
         return row.username if row else None
     finally:
         db.close()
+
+
+def current_user(request: Request, db: Session = Depends(get_db)) -> User:
+    """Für Depends(): die angemeldete Person oder 401."""
+    username = get_current_user(request)
+    user = db.query(User).filter(User.username == username).first() if username else None
+    if not user:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "unauthorized")
+    return user

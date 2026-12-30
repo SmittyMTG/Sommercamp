@@ -59,6 +59,8 @@ class User(Base):
     # main.py. Bewusst ein einziges Blob-Feld statt einzelner Spalten pro
     # Einstellung, damit neue UI-Zustände ohne Migration dazukommen können.
     ui_state = Column(Text, nullable=True)
+    # Abgeschaltete Arten von Benachrichtigungen, durch Komma getrennt (siehe push.py).
+    notify_off = Column(Text, nullable=True)
 
 
 # Sessions in der DB statt nur im Prozessspeicher (siehe auth.py) — sonst wirft
@@ -148,6 +150,7 @@ _ensure_column("ausgaben", "created_by", "TEXT")
 _ensure_column("users", "avatar_path", "TEXT")
 _ensure_column("users", "color", "TEXT")
 _ensure_column("users", "ui_state", "TEXT")
+_ensure_column("users", "notify_off", "TEXT")
 
 
 # Analoge Selbst-Migration für Indizes: index=True auf einer Column wirkt nur bei
