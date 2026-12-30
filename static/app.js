@@ -1463,8 +1463,13 @@ function switchCostsView(view, opts = {}) {
     });
   }
   if (view === "open") loadOpenSettlements();
-  if (view === "log") loadExpenseLog().then(announceScreen);
-  else announceScreen();
+  // Nur einblenden, wenn die Finanzen gerade zu sehen sind — beim Start stellt
+  // dieser Aufruf nur im Hintergrund die letzte Unteransicht wieder her.
+  const announce = () => {
+    if (document.getElementById("screen-costs").classList.contains("active")) announceScreen();
+  };
+  if (view === "log") loadExpenseLog().then(announce);
+  else announce();
   if (!opts.skipSave) saveUiState({ costsView: view });
 }
 
@@ -2333,27 +2338,26 @@ async function checkAppVersion() {
 }
 
 /* ---------- Home ---------- */
-// Dieselben verrechneten Zahlungen wie unter "Offen" — so passen "bekommst",
-// "schuldest" und Saldo immer zu dem, was dort steht.
+// Dieselben verrechneten Zahlungen wie unter "Offen". Der Server löst Ketten
+// vollständig auf (_resolve_debt_chains), man bekommt also entweder nur Geld
+// oder schuldet nur welches — nie beides. Deshalb eine Aussage statt zwei Zeilen.
 function renderHomeMoney(settlements, me) {
   if (!me) return;
-  const sum = (key) => settlements.filter((s) => s[key] === me.id).reduce((t, s) => t + s.amount, 0);
-  const get = sum("to_id");
-  const owe = sum("from_id");
-  const net = get - owe;
-  const set = (id, text, tone) => {
-    const el = document.getElementById(id);
-    el.textContent = text;
-    el.classList.toggle("success", tone === "success");
-    el.classList.toggle("danger", tone === "danger");
-  };
-  const plus = (v) => `${v > 0.005 ? "+" : ""}${formatEuro(v)}`;
-  const tone = net > 0.005 ? "success" : net < -0.005 ? "danger" : "";
-  set("homeBalance", plus(Math.abs(net) < 0.005 ? 0 : net), tone);
-  set("homeGet", plus(get), get > 0.005 ? "success" : "");
-  set("homeOwe", formatEuro(owe), owe > 0.005 ? "danger" : "");
-  const count = settlements.filter((s) => s.from_id === me.id).length;
-  set("homeTodo", count === 0 ? "alles erledigt" : count === 1 ? "1 Zahlung offen" : `${count} Zahlungen offen`);
+  const incoming = settlements.filter((s) => s.to_id === me.id);
+  const outgoing = settlements.filter((s) => s.from_id === me.id);
+  const owes = outgoing.length > 0;
+  const mine = owes ? outgoing : incoming;
+  const total = mine.reduce((sum, s) => sum + s.amount, 0);
+
+  document.getElementById("homeMoneyLabel").textContent = !mine.length ? "Alles ausgeglichen" : owes ? "Du schuldest" : "Du bekommst";
+  const balance = document.getElementById("homeBalance");
+  balance.textContent = formatEuro(total);
+  balance.classList.toggle("success", mine.length > 0 && !owes);
+  balance.classList.toggle("danger", owes);
+  document.getElementById("homeMoneyRows").innerHTML = mine
+    .map((s) => `<div class="home-row"><span>${owes ? "an" : "von"}</span>${nameTag(owes ? s.to : s.from)}<b>${formatEuro(s.amount)}</b></div>`)
+    .join("");
+  document.getElementById("homeTodo").textContent = !owes ? "alles erledigt" : outgoing.length === 1 ? "1 Zahlung offen" : `${outgoing.length} Zahlungen offen`;
 }
 
 async function loadHomeNews() {
@@ -2417,7 +2421,7 @@ installButton.addEventListener("click", () => {
     return;
   }
   document.getElementById("installHint").innerHTML = isIos
-    ? `${HINT_ICONS.share}<b>Teilen</b><i>→</i>${HINT_ICONS.add}<b>Zum Home-Bildschirm</b>`
+    ? `${HINT_ICONS.share}<b>Teilen</b><i>→</i>${HINT_ICONS.add}<b>Zum Home-Bildschirm</b><small>„Teilen“ steckt oft im Menü ⋮ oder •••</small>`
     : `${HINT_ICONS.menu}<b>Menü</b><i>→</i>${HINT_ICONS.add}<b>App installieren</b>`;
   installDialog.showModal();
 });

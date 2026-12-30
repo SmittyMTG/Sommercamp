@@ -33,7 +33,7 @@
       float vertical = n.y * n.y;
       float band = r * mix(.78, .2, vertical * vertical * vertical);
       float edge = 1. - clamp(depth / band, 0., 1.);
-      float bend = edge * edge * band * 1.75 * g;
+      float bend = edge * edge * band * 1.75 * (.35 + .65 * g);
       float spread = .42 + .5 * speed;
       vec2 mid = center + v / (1. + .14 * g);
       vec3 light = vec3(0.), total = vec3(0.);
@@ -49,11 +49,12 @@
       float line = .2 + .8 * vertical;
       vec3 rim = vec3(bell((depth - .9) / .8)) * .55 * line;
       vec3 ring = vec3(bell((depth - 4.2) / 1.1), bell((depth - 4.9) / 1.1), bell((depth - 5.6) / 1.1)) * .34 * vertical * vertical * smoothstep(halfSize.x, halfSize.x * .25, abs(v.x));
-      float dark = bell((depth - 2.6) / 1.3) * .5 * line * g;
+      float dark = bell((depth - 2.6) / 1.3) * .5 * line * (.25 + .75 * g);
 
-      vec4 lens = mix(vec4(.031, .027, .047, 1.) * .94, vec4(1.) * .075, g);
+      // Auch in Ruhe klares Glas mit Lichtkante, angehoben nur etwas kräftiger.
+      vec4 lens = vec4(1.) * mix(.13, .08, g);
       lens = lens * (1. - dark) + vec4(0., 0., 0., dark);
-      vec3 add = glyph + (rim + ring) * g;
+      vec3 add = glyph + (rim + ring) * (.5 + .5 * g);
       float a = clamp(max(add.r, max(add.g, add.b)), 0., 1.);
       lens = vec4(min(add, 1.), a) + lens * (1. - a);
 
@@ -71,7 +72,7 @@
     return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map((x) => x / 255);
   }
 
-  function refraction(row, tabs) {
+  function refraction(row, tabs, redraw) {
     const canvas = document.createElement("canvas");
     canvas.className = "lens-gl";
     canvas.setAttribute("aria-hidden", "true");
@@ -108,7 +109,7 @@
     }
     if (!setup()) return null;
     // iOS wirft den Kontext im Hintergrund gern weg: bis er zurück ist, die DOM-Lupe zeigen.
-    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); ready = false; });
+    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); ready = false; row.classList.remove("live"); });
     canvas.addEventListener("webglcontextrestored", () => { if (setup()) paint(); });
     row.append(canvas);
 
@@ -164,15 +165,15 @@
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
       ready = true;
+      redraw();
     }
 
     return {
       paint,
       // Zeichnet die Linse und meldet, ob das geklappt hat.
       draw({ x, w, g, speed }) {
-        const on = ready && g > 0.004;
-        row.classList.toggle("live", on);
-        if (!on) return;
+        row.classList.toggle("live", ready);
+        if (!ready) return;
         const now = getComputedStyle(row.querySelector(".lens-copy")).color;
         if (now !== colors) { gl.uniform3fv(at.accent, rgb(now)); colors = now; }
         gl.uniform3fv(at.base, [0.969, 0.969, 0.973]);
@@ -197,6 +198,7 @@
   // Karten steigen beim Wechsel der Ansicht nacheinander auf. Jede Karte einzeln,
   // nicht die Ansicht als Ganzes: opacity auf einem Elternelement schaltet den
   // Weichzeichner der Karten darin ab.
+  let started = false;
   document.addEventListener("screenchange", () => {
     if (calm.matches) return;
     const seen = [...document.querySelectorAll(".screen.active :is(.home-hello,.home-section,.card,.list-card,.view-heading-row)")]
@@ -207,8 +209,10 @@
       let easing = spring;
       try { new KeyframeEffect(null, null, { easing }); } catch { easing = "cubic-bezier(.22,1,.36,1)"; }
       el.animate({ transform: ["translateY(26px) scale(.965)", "none"] }, { ...timing, easing });
-      el.animate({ opacity: [0, 1] }, { ...timing, duration: 260, easing: "ease-out" });
+      // Beim allerersten Aufbau nicht ausblenden: langsame Geräte zeigten sonst kurz nichts.
+      if (started) el.animate({ opacity: [0, 1] }, { ...timing, duration: 260, easing: "ease-out" });
     });
+    setTimeout(() => { started = true; }, 0);
   });
 
   // Untere Leiste macht sich beim Runterscrollen klein und kommt beim Hochscrollen zurück.
@@ -238,7 +242,7 @@
     copies.forEach((c) => [...c.children].forEach((s, i) => { s.innerHTML = tabs[i].innerHTML; }));
     row.append(lens);
     row.classList.add("has-lens");
-    const optics = refraction(row, tabs);
+    const optics = refraction(row, tabs, () => draw());
 
     // x = Mitte, w = Breite, g = wie weit die Linse angehoben ist (0..1); v* = Tempo.
     const s = { x: 0, w: 0, g: 0, vx: 0, vw: 0, vg: 0 };
