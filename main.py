@@ -475,14 +475,20 @@ async def upload_own_avatar(request: Request, file: UploadFile = File(...), db: 
 @app.get("/api/activity")
 def get_my_activity(request: Request, db: Session = Depends(get_db)):
     """Bis zu 3 aktuelle Log-Einträge, bei denen der eingeloggte User die
-    BETROFFENE (nicht auslösende) Person ist — für die Startseite."""
+    BETROFFENE (nicht auslösende) Person ist — für die Startseite. Ältere als 14 Tage werden ausgeblendet."""
     username = get_current_user(request)
     if not username:
         return JSONResponse(status_code=401, content={"error": "unauthorized"})
 
+    today = dt.now(BERLIN_TZ).date()
+    fourteen_days_ago = today - __import__("datetime").timedelta(days=14)
+
     rows = (
         db.query(ActivityLog)
-        .filter(ActivityLog.affected_username == username)
+        .filter(
+            ActivityLog.affected_username == username,
+            ActivityLog.created_at >= fourteen_days_ago
+        )
         .order_by(ActivityLog.created_at.desc())
         .limit(3)
         .all()
