@@ -2387,6 +2387,41 @@ document.querySelectorAll("[data-goto]").forEach((el) => {
   });
 });
 
+/* ---------- Als App installieren ---------- */
+// Android/Chrome bietet einen eigenen Installationsdialog an, iOS nur den Weg
+// über "Teilen" — dafür die passende Anleitung zeigen.
+const installButton = document.getElementById("installApp");
+const installDialog = document.getElementById("installDialog");
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+});
+window.addEventListener("appinstalled", () => installButton.classList.add("hidden"));
+installButton.classList.toggle("hidden", matchMedia("(display-mode: standalone)").matches || navigator.standalone === true);
+
+function installStepsFor(ua) {
+  // iPads geben sich als Mac aus, haben aber einen Touchscreen.
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  if (ios && /CriOS/.test(ua)) return ["Tippe oben rechts in der Adressleiste auf <b>Teilen</b> (Quadrat mit Pfeil nach oben).", "Wähle <b>Zum Home-Bildschirm</b>. Falls es fehlt: erst auf <b>Mehr</b>.", "Tippe auf <b>Hinzufügen</b>."];
+  if (ios) return ["Tippe auf <b>Teilen</b> (Quadrat mit Pfeil nach oben). Falls du es nicht siehst: erst auf <b>•••</b>.", "Wähle <b>Zum Home-Bildschirm</b>.", "Tippe auf <b>Hinzufügen</b>."];
+  if (/Android/.test(ua)) return ["Öffne das Browsermenü (<b>⋮</b>).", "Wähle <b>App installieren</b> oder <b>Zum Startbildschirm hinzufügen</b>.", "Bestätige mit <b>Installieren</b>."];
+  return ["Klicke in der Adressleiste auf das Symbol zum <b>Installieren</b>.", "Oder öffne die Seite am Handy, dort lohnt es sich am meisten."];
+}
+
+installButton.addEventListener("click", async () => {
+  if (installPrompt) {
+    const prompt = installPrompt;
+    installPrompt = null;
+    await prompt.prompt();
+    return;
+  }
+  document.getElementById("installSteps").innerHTML = installStepsFor(navigator.userAgent).map((s) => `<li><span>${s}</span></li>`).join("");
+  installDialog.showModal();
+});
+installDialog.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => installDialog.close()));
+installDialog.addEventListener("click", (e) => { if (e.target === installDialog) installDialog.close(); });
+
 const savedScreen = sessionStorage.getItem("screen");
 goToScreen(document.getElementById(`screen-${savedScreen}`) ? savedScreen : "home");
 if (savedScreen) {

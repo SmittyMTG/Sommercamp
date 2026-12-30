@@ -358,6 +358,11 @@ dialog[open] .modal-card{translate:0 0;animation:sheet-in .62s var(--spring)}
 .menu-row{width:100%;justify-content:flex-start;gap:14px;padding:16px 17px;color:var(--text);text-align:left;font-weight:700;text-decoration:none}
 .menu-row span{flex:1}.menu-row>.ico:first-child{color:var(--me-color,var(--yellow))}.menu-row>.ico:last-child:not(:first-child){width:18px;height:18px;color:var(--muted)}
 
+.menu-row small{display:block;color:var(--muted);font-weight:500;font-size:12.5px;margin-top:2px}
+.steps{counter-reset:s;list-style:none;margin:16px 0;padding:0;display:grid;gap:12px}
+.steps li{counter-increment:s;display:flex;gap:13px;align-items:flex-start;line-height:1.4}
+.steps li::before{content:counter(s);flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--me-color,var(--yellow));color:#111;font-weight:800;font-size:14px}
+.steps li span{padding-top:3px}
 #screen-more .section-heading{margin-bottom:26px}
 
 /* Regler wie in iOS: dünne Schiene, runder Knopf */
