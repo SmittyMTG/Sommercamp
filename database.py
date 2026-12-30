@@ -153,7 +153,7 @@ _ensure_column("users", "avatar_path", "TEXT")
 _ensure_column("users", "color", "TEXT")
 _ensure_column("users", "ui_state", "TEXT")
 _ensure_column("users", "notify_off", "TEXT")
-    _ensure_column("users", "iban", "TEXT")
+_ensure_column("users", "iban", "TEXT")
 
 
 # Analoge Selbst-Migration für Indizes: index=True auf einer Column wirkt nur bei
