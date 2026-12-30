@@ -243,6 +243,7 @@
     const s = { x: 0, w: 0, g: 0, vx: 0, vw: 0, vg: 0 };
     let boxes = [];
     let drag = null;
+    let pressed = null; // gedrückter Tab: Die Linse rutscht schon vor dem Loslassen hin
     let frame = 0;
     let before = 0;
 
@@ -270,7 +271,7 @@
       const steps = Math.ceil(time / 0.008);
       const dt = time / steps;
       before = now;
-      const goal = drag?.moved ? { c: drag.x, w: nearest(drag.x).w } : activeBox();
+      const goal = drag?.moved ? { c: drag.x, w: nearest(drag.x).w } : pressed || activeBox();
       const far = Math.abs(goal.c - s.x) > 3;
       const lift = drag || far ? 1 : 0;
       const step = (p, v, to, k, d) => { s[v] += (k * (to - s[p]) - d * s[v]) * dt; s[p] += s[v] * dt; };
@@ -306,6 +307,7 @@
     row.addEventListener("pointerdown", (e) => {
       if (e.button || !boxes.length) return;
       drag = { id: e.pointerId, from: e.clientX, x: s.x, moved: false };
+      pressed = nearest(local(e));
       run();
     });
     row.addEventListener("pointermove", (e) => {
@@ -321,6 +323,9 @@
       if (!drag || e.pointerId !== drag.id) return;
       const { moved, x } = drag;
       drag = null;
+      // Der Klick kommt am Handy erst kurz nach dem Loslassen, bis dahin nicht zurückrutschen
+      if (!moved && e.type === "pointerup") setTimeout(() => { if (!drag) { pressed = null; run(); } }, 80);
+      else pressed = null;
       if (moved && e.type === "pointerup") {
         const tab = nearest(x).t;
         if (!tab.classList.contains("active")) tab.click();

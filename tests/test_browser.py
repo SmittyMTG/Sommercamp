@@ -276,3 +276,40 @@ def test_terminbild_auf_home(page):
     page.reload()
     page.wait_for_selector("#homeEvent h3")
     shows("/static/event-kueste.jpg")
+
+
+@pytest.mark.parametrize("touch", [False, True])
+def test_linse_rutscht_schon_beim_druecken(browser, page, touch):
+    context = browser.new_context(viewport={"width": 393, "height": 852}, is_mobile=touch, has_touch=touch, storage_state=page.context.storage_state())
+    try:
+        other = context.new_page()
+        other.goto(URL)
+        other.wait_for_selector("#mainNav .lens", state="attached")
+        other.wait_for_timeout(800)
+        box = lambda s: other.evaluate("(s) => { const b = document.querySelector(s).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }", s)
+        near = lambda name: other.wait_for_function("""(s) => { const m = (e) => { const b = document.querySelector(e).getBoundingClientRect(); return b.x + b.width / 2; };
+            return Math.abs(m('#mainNav .lens') - m(s)) < 3; }""", arg=f"#mainNav [data-screen={name}]")
+        active = lambda: other.evaluate("document.querySelector('.screen.active').id")
+        cdp = context.new_cdp_session(other)
+        x, y = box("#mainNav [data-screen=more]")
+        if touch:
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+        else:
+            other.mouse.move(x, y)
+            other.mouse.down()
+        near("more")
+        assert active() == "screen-home"  # noch gedrückt
+        # Weiterziehen geht von dort aus
+        x, y = box("#mainNav [data-screen=polls]")
+        if touch:
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y}]})
+            near("polls")
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        else:
+            other.mouse.move(x, y, steps=5)
+            near("polls")
+            other.mouse.up()
+        other.wait_for_selector("#screen-polls.active")
+        near("polls")
+    finally:
+        context.close()

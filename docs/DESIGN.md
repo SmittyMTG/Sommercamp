@@ -14,6 +14,7 @@ Dunkles, flüssiges Glas wie bei Apple. Ruhig und erwachsen, nicht verspielt.
 - Icons sind Linien-SVGs der Klasse `ico`, keine Emojis.
 - Keine Erklärtexte. Ein Knopf sagt, was er tut.
 - Die untere Leiste bleibt beim Scrollen gleich groß, die Linse darin lässt sich ziehen.
+  Beim Drücken rutscht sie sofort zum gedrückten Punkt, die Ansicht wechselt beim Loslassen.
 - Fotos zeigen, wo es welche gibt. Kein Kreis mit Anfangsbuchstaben auf Namenskarten.
 - Bewegungen kurz und federnd. „Bewegung reduzieren“ im System wird beachtet. Ausnahme: die Linse
   am PC, denn viele PCs melden das nur wegen abgeschalteter Animationen.
