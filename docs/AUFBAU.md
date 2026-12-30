@@ -38,7 +38,7 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
 - **Zurück:** Jede Ansicht ist ein Eintrag im Verlauf (`rememberScreen` in `app.js`). Zurück führt zur vorigen Ansicht
   an dieselbe Stelle, bei offenem Fenster schließt es erst das Fenster.
 - **Alte Umfragen:** `polls.import_poll` trägt eine Umfrage aus WhatsApp samt Datum und Stimmen nach, ohne Meldung und
-  Erinnerung. Sie bleibt offen und ist als „Aus WhatsApp“ gekennzeichnet, weil eine Person die Stimmen für alle eingibt.
+  Erinnerung. Sie bleibt offen und sieht aus wie jede andere, nur mit dem alten Datum im Verzeichnis.
 - **IBAN:** Freiwillig im Profil, mit Kontoinhaber. Alle Angemeldeten sehen sie unter Offen, ändern kann jeder nur
   die eigene. Der Server prüft die Prüfziffer. KI-Tools können die eigene eintragen, bekommen aber nie eine zu sehen.
 - **Fehler in Fenstern:** Wirft `onSubmit` in `openModal()` einen Fehler, steht er unten im Fenster. Doppelte Tipps

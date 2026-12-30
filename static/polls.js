@@ -80,7 +80,7 @@
 
   function update(card, p) {
     card.classList.toggle("closed", p.closed);
-    card.querySelector(".poll-meta>span:last-child").textContent = [p.imported && `Aus WhatsApp, ${dayText(p)}`, p.closed ? "Beendet" : limitText(p)].filter(Boolean).join(" · ");
+    card.querySelector(".poll-meta>span:last-child").textContent = p.closed ? "Beendet" : limitText(p);
     p.options.forEach((o) => {
       const row = card.querySelector(`[data-id="${o.id}"]`);
       row.classList.toggle("mine", o.mine);

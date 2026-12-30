@@ -373,7 +373,7 @@ def test_umfrage_aus_whatsapp_und_suche(page):
     page.click("#modalSubmit")
     page.wait_for_function("!modal.open")
     page.wait_for_function("document.querySelectorAll('#pollList .poll').length === 2")
-    assert "Aus WhatsApp, 12. März 2026" in page.inner_text("#pollList")
+    assert "12. März 2026" in page.inner_text("#pollIndexList") and "WhatsApp" not in page.inner_text("#screen-polls")
     shown = lambda: page.locator("#pollList .poll:not(.hidden)").count()
     page.fill("#pollSearch", "raclette kase")
     assert shown() == 1 and page.locator("#pollIndexList [data-poll]").count() == 1
