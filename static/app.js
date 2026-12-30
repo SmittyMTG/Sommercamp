@@ -45,12 +45,13 @@ document.addEventListener("error", (e) => {
     img.classList.add("hidden");
     img.nextElementSibling.classList.remove("hidden");
   } else if (img.matches(".name-avatar")) {
+    // In Namenskarten steht der Name schon daneben, da braucht es keinen Ersatz
+    const tag = img.closest(".name-with-avatar");
+    if (tag) { tag.classList.remove("has-photo"); img.remove(); return; }
     const fallback = document.createElement("span");
-    // Allein stehende Gesichter tragen die Farbe der Person, in Namens-Pillen ist sie schon da
-    const alone = !img.closest(".name-with-avatar");
-    fallback.className = alone ? "poll-face" : "name-avatar name-avatar-fallback";
+    fallback.className = "poll-face";
     fallback.style.cssText = img.style.cssText;
-    if (alone) fallback.style.setProperty("--tag-color", img.dataset.color || "#fff");
+    fallback.style.setProperty("--tag-color", img.dataset.color || "#fff");
     fallback.textContent = img.dataset.initial || "?";
     img.replaceWith(fallback);
   }
@@ -178,6 +179,12 @@ async function api(path, method = "GET", body) {
   return data;
 }
 
+const UI_ICONS = {
+  close: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/></svg>`,
+  check: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 12.500l4.300 4.300L18.500 7.500"/></svg>`,
+  edit: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l.9-3.800L15.800 5.300a1.900 1.900 0 0 1 2.700 0l.2.2a1.900 1.900 0 0 1 0 2.700L8.800 18.100z"/></svg>`,
+};
+
 function escapeHtml(str) {
   const div = document.createElement("div");
   div.textContent = str;
@@ -214,18 +221,19 @@ function avatarCircleHtml(username, size) {
   const style = `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.55)}px`;
   return avatarPath
     ? `<img class="name-avatar" src="${avatarPath}" alt="" data-initial="${initial(username)}" data-color="${USER_COLORS[username] || ""}" style="${style}">`
-    : `<span class="name-avatar name-avatar-fallback" style="${style}">${initial(username)}</span>`;
+    : `<span class="poll-face" style="${style};--tag-color:${USER_COLORS[username] || "#fff"}">${initial(username)}</span>`;
 }
 
 function nameTag(username) {
   const safe = escapeHtml(username);
   const color = USER_COLORS[username];
-  const avatar = avatarCircleHtml(username, 16);
+  // Nur ein echtes Foto davor, der Anfangsbuchstabe steht ja schon im Namen
+  const avatar = USER_AVATARS[username] ? avatarCircleHtml(username, 18) : "";
   // Avatar + Name als EIN geschlossenes Element: die Farbe umschließt beides
   // (siehe .name-pill in style.css), statt nur als separate Pille neben dem
   // Avatar zu schweben.
   if (!color) return `<span class="name-with-avatar">${avatar}${safe}</span>`;
-  return `<span class="name-with-avatar name-pill" style="--tag-color:${color}">${avatar}<span>${safe}</span></span>`;
+  return `<span class="name-with-avatar name-pill${avatar ? " has-photo" : ""}" style="--tag-color:${color}">${avatar}<span>${safe}</span></span>`;
 }
 
 /* ---------- Generic modal ---------- */
@@ -637,7 +645,7 @@ function adminUsersModalBodyHtml(users) {
           </div>
           <div class="list-card-actions">
             <span class="user-rename-controls">
-              <button type="button" class="icon-button rename-user-btn" aria-label="Umbenennen">✏️</button>
+              <button type="button" class="icon-button rename-user-btn" aria-label="Umbenennen">${UI_ICONS.edit}</button>
             </span>
             <input type="color" class="user-color-input" data-user-id="${u.id}" value="${u.color || "#ffd400"}" aria-label="Farbe von ${escapeHtml(u.username)}">
           </div>
@@ -663,7 +671,7 @@ function adminUsersModalBodyHtml(users) {
           <div class="eyebrow">Generiertes Passwort (nur jetzt sichtbar)</div>
           <div class="action-row">
             <input type="text" id="newUserGeneratedPassword" readonly>
-            <button type="button" id="copyNewUserPasswordBtn" class="secondary compact">📋 Kopieren</button>
+            <button type="button" id="copyNewUserPasswordBtn" class="secondary compact">Kopieren</button>
           </div>
         </div>
       </div>
@@ -694,13 +702,13 @@ function wireAdminUserRenameButton(userId) {
     input.select();
 
     controls.innerHTML = `
-      <button type="button" class="icon-button rename-user-save" aria-label="Speichern">✓</button>
-      <button type="button" class="icon-button rename-user-cancel" aria-label="Abbrechen">×</button>
+      <button type="button" class="icon-button rename-user-save" aria-label="Speichern">${UI_ICONS.check}</button>
+      <button type="button" class="icon-button rename-user-cancel" aria-label="Abbrechen">${UI_ICONS.close}</button>
     `;
 
     const restoreViewMode = (name) => {
       input.outerHTML = `<p class="list-card-title user-name-title" data-user-id="${userId}">${escapeHtml(name)}</p>`;
-      controls.innerHTML = `<button type="button" class="icon-button rename-user-btn" aria-label="Umbenennen">✏️</button>`;
+      controls.innerHTML = `<button type="button" class="icon-button rename-user-btn" aria-label="Umbenennen">${UI_ICONS.edit}</button>`;
       errEl.classList.add("hidden");
       errEl.textContent = "";
       wireAdminUserRenameButton(userId);
@@ -1681,22 +1689,23 @@ function buildMoneyFlowSvg(settlements) {
   function nodeLabelGroupSvg(username, total, side, edgeX, groupCenterY) {
     const clipId = `mf-avatar-clip-${(clipIdCounter += 1)}`;
     const color = USER_COLORS[username] || "#ffd400";
-    const room = LABEL_W - 8 - 2 * NODE_AVATAR_R - 5;
+    const avatarPath = USER_AVATARS[username];
+    const photo = avatarPath ? 2 * NODE_AVATAR_R + 5 : 0;
+    const room = LABEL_W - 8 - photo;
     let name = username;
     while (name.length > 2 && flowTextWidth(name) > room) name = `${name.replace(/…$/, "").slice(0, -1)}…`;
-    const width = 2 * NODE_AVATAR_R + 5 + flowTextWidth(name);
+    const width = photo + flowTextWidth(name);
     const x = side === "left" ? edgeX - width : edgeX;
     const cy = groupCenterY - NODE_GROUP_H / 2 + NODE_NAME_H / 2;
     const cx = x + NODE_AVATAR_R;
     const r = NODE_AVATAR_R;
-    const avatarPath = USER_AVATARS[username];
-    // Der Anfangsbuchstabe liegt immer darunter, falls die Bilddatei fehlt (siehe oben, "error").
-    const avatarSvg = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}"/><text x="${cx}" y="${cy + 0.3}" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="800" fill="#111">${initial(username)}</text>`
-      + (avatarPath ? `<clipPath id="${clipId}"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath><image href="${avatarPath}" x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" clip-path="url(#${clipId})" preserveAspectRatio="xMidYMid slice"/>` : "");
+    // Unter dem Foto liegt der Anfangsbuchstabe, falls die Bilddatei fehlt (siehe oben, "error").
+    const avatarSvg = !avatarPath ? "" : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}"/><text x="${cx}" y="${cy + 0.3}" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="800" fill="#111">${initial(username)}</text>`
+      + `<clipPath id="${clipId}"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath><image href="${avatarPath}" x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" clip-path="url(#${clipId})" preserveAspectRatio="xMidYMid slice"/>`;
     return `
       <g class="money-flow-node" data-side="${side}">
         ${avatarSvg}
-        <text class="money-flow-name" x="${x + 2 * r + 5}" y="${cy + 4}">${escapeHtml(name)}</text>
+        <text class="money-flow-name" x="${x + photo}" y="${cy + 4}">${escapeHtml(name)}</text>
         <text class="money-flow-node-amount" x="${edgeX}" y="${cy + 21}" text-anchor="${side === "left" ? "end" : "start"}">${formatEuro(total)}</text>
       </g>`;
   }
@@ -2256,7 +2265,7 @@ async function openSettlementExplain() {
     const data = await res.json();
 
     if (!data.steps || data.steps.length === 0) {
-      settlementExplainBodyEl.innerHTML = `<div class="explain-slide in"><p class="muted">Aktuell ist nichts offen — alles ausgeglichen! 🎉</p></div>`;
+      settlementExplainBodyEl.innerHTML = `<div class="explain-slide in"><p class="muted">Aktuell ist nichts offen — alles ausgeglichen.</p></div>`;
       explainSlides = [];
       return;
     }
@@ -2315,11 +2324,11 @@ function formatExpenseLogTime(iso) {
 }
 
 const EXPENSE_LOG_ICONS = {
-  expense_created: "💶",
-  expense_edited: "✏️",
-  expense_deleted: "🗑️",
-  payment_reported: "📤",
-  payment_confirmed: "✅",
+  expense_created: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`,
+  expense_edited: UI_ICONS.edit,
+  expense_deleted: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 4h4M7 7l.8 12.500h8.400L17 7M10.300 11v5M13.700 11v5"/></svg>`,
+  payment_reported: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>`,
+  payment_confirmed: UI_ICONS.check,
 };
 
 function renderExpenseLogItem(entry) {
@@ -2328,7 +2337,7 @@ function renderExpenseLogItem(entry) {
   const messageHtml = escapeHtml(entry.message).replace(escapeHtml(entry.actor), nameTag(entry.actor));
   card.innerHTML = `
     <div class="list-card-text">
-      <p class="list-card-title">${EXPENSE_LOG_ICONS[entry.action] || "•"} ${messageHtml}</p>
+      <p class="list-card-title log-line">${EXPENSE_LOG_ICONS[entry.action] || ""}<span>${messageHtml}</span></p>
       <p class="list-card-meta">${formatExpenseLogTime(entry.created_at)}</p>
     </div>
   `;

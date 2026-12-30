@@ -109,7 +109,6 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.hidden{display:
 .pager:empty{display:none;margin:0}
 .pager-nav,.pager-page{border:1px solid var(--line);background:var(--surface2);color:var(--text);border-radius:999px;min-width:32px;height:32px;padding:0 6px;font-weight:800;font-size:13px;cursor:pointer}
 .pager-nav[disabled]{opacity:.35;cursor:default}
-.pager-page.active{background:var(--me-color,var(--yellow));border-color:var(--me-color,var(--yellow));color:#111}
 .pager-ellipsis{color:var(--muted);padding:0 2px;font-weight:800}
 /* Dünner Hinweis-Button über der Liste, nur sichtbar, wenn man nicht mehr auf
    Seite 1 ist — bringt direkt zurück zu den neuesten Einträgen, ohne dafür
@@ -163,11 +162,10 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.hidden{display:
 .balance-chip-value.success{color:var(--green)}.balance-chip-value.danger{color:var(--red)}.balance-chip-value.muted{color:var(--muted)}
 .name-with-avatar{display:inline-flex;align-items:center;gap:4px;vertical-align:middle}
 .name-avatar{border-radius:999px;object-fit:cover;flex:none}
-.name-avatar-fallback{display:flex;align-items:center;justify-content:center;background:rgba(8,6,14,.72);color:#fff;font-weight:800;flex:none}
 /* Avatar + Name als EIN geschlossenes Element: die Namensfarbe umschließt
    jetzt beides statt nur als separate Pille neben dem Avatar zu schweben. */
-.name-with-avatar.name-pill{background:var(--tag-color);border-radius:999px;padding:1px 7px 1px 3px;color:#111;font-weight:800}
-.name-with-avatar.name-pill .name-avatar,.name-with-avatar.name-pill .name-avatar-fallback{box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+.name-with-avatar.name-pill{border-radius:999px}
+.name-with-avatar.name-pill .name-avatar{box-shadow:0 0 0 1px rgba(0,0,0,.15)}
 .settle-btn{white-space:nowrap}
 /* Mindestens 16px: darunter zoomt iOS beim Antippen in die Seite hinein */
 input,select,textarea{font-size:16px;font-weight:500;width:100%;border:1px solid var(--line);background:var(--field);color:var(--text);border-radius:18px;padding:13px;outline:none;box-shadow:inset 0 1px 3px rgba(0,0,0,.35);transition:border-color .2s,box-shadow .2s}option{background:var(--solid);color:var(--text)}::placeholder{color:var(--muted);opacity:1}textarea{min-height:90px;resize:vertical}input:focus,select:focus,textarea:focus{border-color:var(--me-color,var(--yellow))}
@@ -179,7 +177,6 @@ input,select,textarea{font-size:16px;font-weight:500;width:100%;border:1px solid
    kurze Namen mehr Chips pro Zeile packen. */
 .beneficiary-chip{position:relative;display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:999px;font-weight:800;cursor:pointer;background:var(--chip-pale,var(--surface2));border:1px solid var(--chip-pale,var(--line));color:var(--text);transition:background .15s,border-color .15s,color .15s}
 .beneficiary-chip input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
-.beneficiary-chip.checked,.beneficiary-chip:has(input:checked){background:var(--chip-color,var(--yellow));border-color:var(--chip-color,var(--yellow));color:#111}
 /* "Für wen?": jede Person bekommt eine feste Spalte mit Namens-Chip UND direkt
    darunter ihrem Betragsfeld — Grid statt flex-wrap, damit alle Spalten exakt
    die gleiche Breite haben und Chip+Feld exakt übereinander stehen. Das
@@ -400,7 +397,7 @@ dialog[open] .modal-card{translate:0 0;animation:sheet-in .62s var(--spring)}
 .back-button{display:flex;margin-left:-10px;padding:10px;background:none;border:none;color:var(--text);transition:scale .5s var(--spring)}.back-button:active{scale:.85}
 .back-button .ico{width:26px;height:26px}
 .profile-head{display:grid;justify-items:center;gap:13px;padding:24px 16px 20px}
-.profile-badge{position:absolute;right:0;bottom:4px;display:flex;padding:10px;border-radius:50%;background:var(--me-color,var(--yellow));color:#111;box-shadow:0 5px 14px rgba(0,0,0,.4)}
+.profile-badge{position:absolute;right:0;bottom:4px;display:flex;padding:10px;border-radius:50%;color:#fff;--hue:var(--me-color,var(--yellow));--dye:45%;background:linear-gradient(180deg,rgba(255,255,255,.3),transparent 55%),color-mix(in srgb,var(--hue) var(--dye),transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hue) 60%,transparent),inset 0 1.4px .7px rgba(255,255,255,.55),0 5px 14px rgba(0,0,0,.4)}
 .profile-head .glass-button .ico{color:var(--me-color,var(--yellow))}
 /* Listen-Gruppe wie in den iOS-Einstellungen: eine Karte, Zeilen mit Trennlinie */
 .group{padding:0 16px;border-radius:24px}
@@ -435,7 +432,7 @@ dialog[open] .modal-card{translate:0 0;animation:sheet-in .62s var(--spring)}
 /* Schalter wie auf dem iPhone */
 .switch{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:52px;height:32px;margin:0 0 0 auto;padding:0;border:0;border-radius:99px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);cursor:pointer;transition:background .3s}
 .switch::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:99px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4);transition:translate .4s var(--spring)}
-.switch:checked{background:var(--me-color,var(--yellow))}.switch:checked::after{translate:20px 0}
+.switch:checked::after{translate:20px 0}
 .switch:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #notifyKinds{margin-top:14px;transition:opacity .3s}#notifyKinds.off .group-row{opacity:.45}
 .home-notify{margin-bottom:14px;padding:10px 10px 10px 16px;justify-content:flex-start;font-weight:700}.home-notify .ico{color:var(--me-color,var(--yellow))}.home-notify span{flex:1;min-width:0}.home-notify .icon-button{width:36px;height:36px;padding:0;flex:none}.home-notify .primary{padding:10px 18px}
@@ -453,10 +450,9 @@ dialog[open] .modal-card{translate:0 0;animation:sheet-in .62s var(--spring)}
 .poll-option>span:not(.poll-faces){flex:1;min-width:0;overflow-wrap:anywhere}
 .poll-option b{min-width:12px;text-align:right}
 .poll-fill{position:absolute;inset:0;background:rgba(255,255,255,.1);transform:scaleX(var(--share,0));transform-origin:0 50%;transition:transform .6s var(--spring),background .3s}
-.poll-option.mine{border-color:var(--me-color,var(--yellow))}.poll-option.mine .poll-fill{background:color-mix(in srgb,var(--me-color,var(--yellow)) 26%,transparent)}
 .poll-check{flex:none;width:24px;height:24px;border-radius:99px;border:2px solid rgba(255,255,255,.35);display:grid;place-items:center;transition:background .2s,border-color .2s}.poll-check.many{border-radius:8px}
 .poll-check .ico{width:18px;height:18px;stroke-width:3;color:#111;scale:0;transition:scale .4s var(--spring)}
-.mine .poll-check{background:var(--me-color,var(--yellow));border-color:var(--me-color,var(--yellow))}.mine .poll-check .ico{scale:1}
+.mine .poll-check .ico{scale:1}
 #modalBody{margin-top:14px}
 .poll-faces{display:flex}.poll-face{width:24px;height:24px;border-radius:99px;display:grid;place-items:center;background:var(--tag-color);color:#111;font-size:12px;font-weight:800;box-shadow:0 0 0 1.5px rgba(10,8,20,.55)}.poll-faces>*+*{margin-left:-7px}
 .poll.closed .poll-options{opacity:.7}
@@ -493,15 +489,46 @@ label.stepper{display:flex;color:var(--text)}label.stepper .switch{margin:0}
 .event-people{display:flex;background:none;border:0;padding:8px 0 10px;color:inherit}.event-face+.event-face{margin-left:-6px}
 .event-face{border-radius:99px;transition:opacity .3s}.event-face .poll-face{width:28px;height:28px}.event-face.open{opacity:.45}.event-face.no{opacity:.25;filter:grayscale(1)}
 .event-answer{display:flex;gap:8px}.event-answer .secondary{flex:1;padding:9px 8px;font-size:14px}
-.event-answer .on{background:var(--me-color,var(--yellow));color:#111;border-color:transparent}.event-answer .on.no{background:rgba(255,255,255,.2);color:var(--text)}
 .event-when{display:grid;grid-template-columns:56px 1fr auto;gap:8px;align-items:center;font-size:15px;font-weight:600}
 .event-when input{min-width:0;padding:11px 12px;-webkit-appearance:none;appearance:none}.event-when input[type=time]{width:104px}
 @media (pointer:coarse){.event-when input::-webkit-calendar-picker-indicator{display:none}.event-when input[type=time]{width:84px;text-align:center}}
 @media (max-width:350px){.event-when{grid-template-columns:48px 1fr auto;gap:6px}.event-when input{padding:11px 7px}.event-when input[type=time]{width:66px}}
 .person-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .person-chip{border:1px solid color-mix(in srgb,var(--tag-color) 45%,transparent);background:color-mix(in srgb,var(--tag-color) 14%,transparent);color:var(--text);border-radius:99px;padding:9px 15px;font-weight:700;font-size:14.5px;transition:background .2s,color .2s,scale .4s var(--spring)}
-.person-chip:active:not(:disabled){scale:.93}.person-chip[aria-pressed=true]{background:var(--tag-color);color:#111}.person-chip:disabled{cursor:default}
+.person-chip:active:not(:disabled){scale:.93}.person-chip:disabled{cursor:default}
 .home-event-more{margin-left:0!important;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- Farbiges Glas ----------
+   Ein Stil für Knöpfe, Namenskarten und Auswahl: durchscheinende Farbe (--hue),
+   Glanz oben links, Lichtsaum rundherum, unten sammelt sich das Licht. */
+.primary,.name-pill,.poll-face,.beneficiary-chip,.person-chip,.poll-option,.poll-check,.switch,.pager-page,.pager-nav,.tiny,.pill,.secondary,.icon-button{--hue:#fff;--dye:7%;
+  background:radial-gradient(130% 120% at 8% -10%,rgba(255,255,255,.26),transparent 42%),radial-gradient(110% 100% at 92% 115%,color-mix(in srgb,var(--hue) var(--glow,34%),transparent),transparent 62%),color-mix(in srgb,var(--hue) var(--dye),transparent);
+  border:0;color:var(--text);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hue) 34%,transparent),inset 0 1.2px .6px rgba(255,255,255,.42),inset 0 -1px .6px color-mix(in srgb,var(--hue) 45%,transparent),inset 0 0 12px color-mix(in srgb,var(--hue) 10%,transparent)}
+.primary{--hue:var(--me-color,var(--yellow));--dye:44%;--glow:85%;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.fab-button,.topbar-actions .icon-button{-webkit-backdrop-filter:blur(7px) saturate(170%);backdrop-filter:blur(7px) saturate(170%)}
+.primary.fab-button{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hue) 45%,transparent),inset 0 1.4px .7px rgba(255,255,255,.55),inset 0 -1px .6px color-mix(in srgb,var(--hue) 60%,transparent),0 8px 22px rgba(0,0,0,.4)}
+.name-with-avatar.name-pill{--hue:var(--tag-color);--dye:36%;--glow:75%;padding:2px 10px;color:#fff;font-weight:700}
+.name-with-avatar.name-pill.has-photo{padding-left:3px;gap:6px}
+.poll-face{--hue:var(--tag-color);--dye:42%;color:#fff;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.beneficiary-chip{--hue:var(--chip-color,var(--yellow));--dye:8%;color:var(--muted)}
+.beneficiary-chip.checked,.beneficiary-chip:has(input:checked){--dye:44%;--glow:80%;color:#fff}
+.person-chip{--hue:var(--tag-color);--dye:8%;color:var(--muted)}.person-chip[aria-pressed=true]{--dye:44%;--glow:80%;color:#fff}
+:is(.beneficiary-chip.checked,.beneficiary-chip:has(input:checked),.person-chip[aria-pressed=true]){box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--hue) 80%,transparent),inset 0 1.4px .7px rgba(255,255,255,.5)}
+.poll-option{--dye:5%}.poll-option.mine{--hue:var(--me-color,var(--yellow));--dye:9%}
+.poll-fill{background:linear-gradient(90deg,rgba(255,255,255,.05),rgba(255,255,255,.16));box-shadow:inset -1px 0 0 rgba(255,255,255,.22)}
+.poll-option.mine .poll-fill{background:linear-gradient(90deg,color-mix(in srgb,var(--hue) 14%,transparent),color-mix(in srgb,var(--hue) 38%,transparent))}
+.mine .poll-check{--hue:var(--me-color,var(--yellow));--dye:55%}.poll-check .ico{color:#fff}
+.switch:checked{--hue:var(--me-color,var(--yellow));--dye:52%}
+.pager-page.active,.event-answer .on{--hue:var(--me-color,var(--yellow));--dye:44%;--glow:85%;color:#fff}
+.event-answer .on.no{--hue:#fff;--dye:20%}
+.icon-button .ico{width:20px;height:20px;display:block;margin:auto}.home-notify .icon-button .ico{color:inherit}
+.payer-dropdown-trigger,select{background-color:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),inset 0 1.2px .6px rgba(255,255,255,.3);border-color:transparent}
+.icon-button.avatar-button{--hue:var(--me-color,var(--yellow));--dye:16%;color:#fff}.avatar-button .ico{width:22px;height:22px}
+.log-line{display:flex;align-items:center;gap:10px}.log-line>.ico{width:20px;height:20px;color:var(--me-color,var(--yellow))}.log-line>span{min-width:0}
+
+input.user-color-input{width:38px;height:38px;padding:0;border-radius:99px;overflow:hidden;cursor:pointer;-webkit-appearance:none;appearance:none}
+.user-color-input::-webkit-color-swatch-wrapper{padding:0}.user-color-input::-webkit-color-swatch{border:0;border-radius:99px;box-shadow:inset 0 1.4px .7px rgba(255,255,255,.6),inset 0 0 0 1px rgba(255,255,255,.25)}
 
 /* ---------- Großer Bildschirm ----------
    Bewusst derselbe Look wie am Handy: eine Spalte im Hochformat. Gescrollt wird
