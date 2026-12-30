@@ -426,49 +426,25 @@ dialog[open] .modal-card{translate:0 0;animation:sheet-in .62s var(--spring)}
 .login-card .form-control:focus{border-color:var(--yellow);box-shadow:none}
 .login-card .primary{width:100%;margin-top:6px}
 
+/* Schalter wie auf dem iPhone */
+.switch{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:52px;height:32px;margin:0 0 0 auto;padding:0;border:0;border-radius:99px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);cursor:pointer;transition:background .3s}
+.switch::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:99px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4);transition:translate .4s var(--spring)}
+.switch:checked{background:var(--me-color,var(--yellow))}.switch:checked::after{translate:20px 0}
+.switch:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#notifyKinds{margin-top:14px;transition:opacity .3s}#notifyKinds.off .group-row{opacity:.45}
+.home-notify{margin-bottom:14px;padding:10px 10px 10px 16px;justify-content:flex-start;font-weight:700}.home-notify .ico{color:var(--me-color,var(--yellow))}.home-notify .link-button{margin-left:auto;color:var(--muted);text-decoration:none}
+
 /* ---------- Großer Bildschirm ----------
-   Gescrollt wird über die ganze Fensterbreite, der Inhalt liegt in einer breiten
-   Mitte und verteilt sich auf zwei Spalten. */
+   Bewusst derselbe Look wie am Handy: eine Spalte im Hochformat. Gescrollt wird
+   trotzdem über die ganze Fensterbreite. */
 @media (min-aspect-ratio:1/1){.backdrop{background-image:url("bg-wide.svg")}}
-@media (min-width:1000px){
-  :root{--side:max(32px,calc((100vw - 1180px)/2))}
-  .app-shell{max-width:none;padding:34px var(--side) 150px;scrollbar-gutter:auto}
-  .topbar{top:32px;right:var(--side)}
-  .topbar-actions .icon-button{width:50px;height:50px}
-
-  .filter-row.tabbar{width:460px;bottom:22px}
-  .filter-row.tabbar.small{transform:none}
-  .filter-row.tabbar .filter{padding:11px 8px 10px;font-size:13px}
-  .fab-button{right:var(--side)!important;bottom:34px!important}
-
-  .home-hello{margin-bottom:26px}
-  .home-hello h1{font-size:44px}
-  .home-hello p{font-size:17px}
-  .home-card{padding:24px;margin:0}
-  .section-heading h2,.page-head h2{font-size:32px}
-
-  #screen-home.active{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;column-gap:20px;align-items:start}
-  #screen-home>.home-hello,#homeNews{grid-column:1/-1}
-  #screen-home>.home-card:first-of-type{grid-column:1;grid-row:2/5;height:100%;display:flex;flex-direction:column}
-  #screen-home>.home-card:first-of-type .home-event-img{flex:1 1 230px;min-height:230px;aspect-ratio:auto}
-  #screen-home>:is(.home-card:nth-of-type(2),.home-section,.home-tiles){grid-column:2}
-  #homeNewsList{grid-template-columns:1fr 1fr}
-
-  #screen-more .stack,#expenseList,#expenseLogList{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-  :is(#expenseList,#expenseLogList)>.empty-state{grid-column:1/-1}
-  .menu-row{padding:22px;font-size:17px}
-
-  #costsViewOpen:not(.hidden){grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:20px;align-items:start}
-  #costsViewOpen>*{grid-column:1/-1}
-  #costsViewOpen>.money-flow-card:not(.hidden){grid-column:1}
-  #costsViewOpen>.money-flow-card:not(.hidden)+.stack{grid-column:2}
-
-  #screen-profile.active{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);column-gap:20px;align-items:start}
-  #screen-profile>*{grid-column:2}
-  #screen-profile>.page-head{grid-column:1/-1}
-  #screen-profile>.profile-head{grid-column:1;grid-row:2/9}
-  #screen-profile>.home-section:first-of-type{margin-top:0}
-  #screen-display>:not(.page-head){max-width:720px}
+@media (min-width:560px){
+  :root{--side:calc((100vw - 480px)/2)}
+  .app-shell{max-width:none;padding-left:var(--side);padding-right:var(--side);scrollbar-gutter:auto}
+  .topbar{right:var(--side)}
+  .filter-row.tabbar{width:480px}
+  .primary.fab-button{right:var(--side)}
+  dialog{width:500px}
 }
 /* Maus: Glas hellt beim Drüberfahren auf. */
 @media (hover:hover) and (pointer:fine){
