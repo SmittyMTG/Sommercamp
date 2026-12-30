@@ -39,6 +39,7 @@ function updateUserLookupMaps(users) {
 // kaputten Bildsymbols. "error" steigt nicht auf, daher in der Capture-Phase.
 document.addEventListener("error", (e) => {
   const img = e.target;
+  if (img instanceof SVGImageElement) { img.remove(); return; }
   if (!(img instanceof HTMLImageElement)) return;
   if (img.id === "profileAvatarImg" || img.closest(".profile-photo")) {
     img.classList.add("hidden");
@@ -1667,9 +1668,9 @@ function buildMoneyFlowSvg(settlements) {
     const textX = avatarCx + NODE_AVATAR_R + NODE_PILL_GAP;
 
     const avatarPath = USER_AVATARS[username];
-    const avatarSvg = avatarPath
-      ? `<clipPath id="${clipId}"><circle cx="${avatarCx.toFixed(1)}" cy="${pillCenterY.toFixed(1)}" r="${NODE_AVATAR_R}"/></clipPath><image href="${avatarPath}" x="${(avatarCx - NODE_AVATAR_R).toFixed(1)}" y="${(pillCenterY - NODE_AVATAR_R).toFixed(1)}" width="${avatarD}" height="${avatarD}" clip-path="url(#${clipId})" preserveAspectRatio="xMidYMid slice"/>`
-      : `<circle cx="${avatarCx.toFixed(1)}" cy="${pillCenterY.toFixed(1)}" r="${NODE_AVATAR_R}" fill="rgba(8,6,14,.72)"/><text x="${avatarCx.toFixed(1)}" y="${pillCenterY.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${NODE_AVATAR_R}" font-weight="800" fill="var(--muted)">?</text>`;
+    // Der Platzhalter liegt immer darunter, falls die Bilddatei fehlt (siehe oben, "error").
+    const avatarSvg = `<circle cx="${avatarCx.toFixed(1)}" cy="${pillCenterY.toFixed(1)}" r="${NODE_AVATAR_R}" fill="rgba(8,6,14,.72)"/><text x="${avatarCx.toFixed(1)}" y="${pillCenterY.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${NODE_AVATAR_R}" font-weight="800" fill="var(--muted)">?</text>`
+      + (avatarPath ? `<clipPath id="${clipId}"><circle cx="${avatarCx.toFixed(1)}" cy="${pillCenterY.toFixed(1)}" r="${NODE_AVATAR_R}"/></clipPath><image href="${avatarPath}" x="${(avatarCx - NODE_AVATAR_R).toFixed(1)}" y="${(pillCenterY - NODE_AVATAR_R).toFixed(1)}" width="${avatarD}" height="${avatarD}" clip-path="url(#${clipId})" preserveAspectRatio="xMidYMid slice"/>` : "");
 
     const amountAnchor = side === "left" ? "end" : "start";
 

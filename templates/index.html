@@ -42,7 +42,7 @@
       <!-- ============ HOME ============ -->
       <section id="screen-home" class="screen active">
         <div class="home-hello">
-          <div class="home-brand swoosh">Sommercamp</div>
+          <div class="home-brand">Sommercamp</div>
           <h1 id="homeGreeting">Hallo!</h1>
           <p id="homeDate" class="muted"></p>
         </div>
@@ -94,7 +94,7 @@
       <section id="screen-profile" class="screen">
         <div class="page-head">
           <button type="button" id="profileBack" class="back-button" aria-label="Zurück"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.500 7.500 12l7.500 7.500"/></svg></button>
-          <h2 class="swoosh">Mein Profil</h2>
+          <h2>Mein Profil</h2>
         </div>
         <div class="card profile-head">
           <button type="button" id="profilePhoto" class="profile-photo" aria-label="Profilbild ändern">
@@ -138,7 +138,7 @@
       <section id="screen-display" class="screen">
         <div class="page-head">
           <button type="button" data-goto="more" class="back-button" aria-label="Zurück"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.500 7.500 12l7.500 7.500"/></svg></button>
-          <h2 class="swoosh">Darstellung</h2>
+          <h2>Darstellung</h2>
         </div>
         <p class="muted page-lead">So sieht das Glas auf diesem Gerät aus.</p>
         <div class="card group">
@@ -283,6 +283,7 @@
     </div>
   </dialog>
 
+  <script src="/static/edges.js?v={{ static_version('edges.js') }}" defer></script>
   <script src="/static/glass.js?v={{ static_version('glass.js') }}" defer></script>
   <script>window.APP_VERSION = "{{ app_version() }}";</script>
   <script src="/static/app.js?v={{ static_version('app.js') }}" defer></script>
