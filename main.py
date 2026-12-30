@@ -32,6 +32,7 @@ import events
 import polls
 import push
 import reminders
+import tasks
 import uvicorn
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -54,6 +55,7 @@ app = FastAPI(lifespan=lifespan)
 app.include_router(push.router)
 app.include_router(polls.router)
 app.include_router(events.router)
+app.include_router(tasks.router)
 app.include_router(assistant.router)
 
 

@@ -34,7 +34,7 @@ KEY_FILE = BASE_DIR / "vapid_private.pem"
 # Öffentliche Adresse der App, für die Push-Dienste zugleich die Kontaktangabe.
 BASE_URL = os.environ.get("APP_URL", "https://webapp.lonk-slowworm.ts.net").rstrip("/")
 
-KINDS = ("poll", "event", "money", "reminder")
+KINDS = ("poll", "event", "task", "money", "reminder")
 
 # Die Adresse eines Geräts kommt aus dessen Browser. Nur die bekannten Dienste
 # zulassen, sonst könnte man den Server beliebige Adressen aufrufen lassen.

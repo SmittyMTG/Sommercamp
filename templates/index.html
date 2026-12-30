@@ -28,6 +28,7 @@
   <main class="app-shell">
     <header class="topbar">
       <div class="topbar-actions">
+        <button type="button" id="moreButton" class="icon-button" data-goto="more" aria-label="Mehr"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></g></svg></button>
         <button id="profileButton" class="icon-button avatar-button" aria-label="Profil">
           <img id="profileAvatarImg" class="avatar-img hidden" alt="">
           <span id="profileAvatarFallback"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.300" r="3.700"/><path d="M5 19.500c.7-3.700 3.500-5.700 7-5.700s6.300 2 7 5.700"/></svg></span>
@@ -93,6 +94,13 @@
         </div>
         <div class="view-heading-row"><h3 id="eventHeading"></h3><button type="button" id="eventAll" class="link-button hidden">Alle anzeigen</button></div>
         <div id="eventList"></div>
+        <div id="eventTasks" class="card group hidden"></div>
+      </section>
+
+      <!-- ============ TASKS ============ -->
+      <section id="screen-tasks" class="screen">
+        <div class="section-heading"><div><h2>Tasks</h2></div></div>
+        <div id="taskList"></div>
       </section>
 
       <!-- ============ UMFRAGEN ============ -->
@@ -193,6 +201,7 @@
         <div class="card group" id="notifyKinds">
           <label class="group-row clickable"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Umfragen</span><input type="checkbox" class="switch" data-kind="poll"></label>
           <label class="group-row clickable"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8 3v4M16 3v4"/></svg><span>Termine</span><input type="checkbox" class="switch" data-kind="event"></label>
+          <label class="group-row clickable"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6.500l1.800 1.800 3.200-3.600M3.500 16.500l1.800 1.800 3.200-3.600M12.500 7h8M12.500 17h8"/></svg><span>Aufgaben</span><input type="checkbox" class="switch" data-kind="task"></label>
           <label class="group-row clickable"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M15 8.800a4 4 0 1 0 0 6.400M7.500 11h5M7.500 13.200h5"/></svg><span>Geld</span><input type="checkbox" class="switch" data-kind="money"></label>
           <label class="group-row clickable"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/></svg><span>Erinnerungen</span><input type="checkbox" class="switch" data-kind="reminder"></label>
         </div>
@@ -317,13 +326,14 @@
   <button id="addExpenseButton" class="primary compact fab-button hidden" data-fab-for="costs">＋ Ausgabe</button>
   <button id="addPollButton" class="primary compact fab-button hidden" data-fab-for="polls">＋ Umfrage</button>
   <button id="addEventButton" class="primary compact fab-button hidden" data-fab-for="calendar">＋ Termin</button>
+  <button id="addTaskButton" class="primary compact fab-button hidden" data-fab-for="tasks">＋ Aufgabe</button>
 
   <nav id="mainNav" class="filter-row tabbar" aria-label="Hauptnavigation">
     <button type="button" class="filter active" data-screen="home"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 3.8 20.5 11v8a1.6 1.6 0 0 1-1.6 1.6H5.1A1.6 1.6 0 0 1 3.5 19z"/><path d="M9.3 20.6v-6h5.4v6"/></svg><span>Home</span></button>
     <button type="button" class="filter" data-screen="calendar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8 3v4M16 3v4"/></svg><span>Kalender</span></button>
+    <button type="button" class="filter" data-screen="tasks"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6.500l1.800 1.800 3.200-3.600M3.500 16.500l1.800 1.800 3.200-3.600M12.500 7h8M12.500 17h8"/></svg><span>Tasks</span></button>
     <button type="button" class="filter" data-screen="polls"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Umfragen</span></button>
     <button type="button" class="filter" data-screen="costs"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 7.5V5.6A1.6 1.6 0 0 0 16.4 4H5.6a2.1 2.1 0 0 0 0 4.2h13.3a1.6 1.6 0 0 1 1.6 1.6v8.6a1.6 1.6 0 0 1-1.6 1.6H5.6a2.1 2.1 0 0 1-2.1-2.1V6.1"/><path d="M20.5 12h-3.8a2 2 0 0 0 0 4h3.8"/></svg><span>Finanzen</span></button>
-    <button type="button" class="filter" data-screen="more"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></g></svg><span>Mehr</span></button>
   </nav>
 
   <dialog id="modal" autofocus>
@@ -390,6 +400,7 @@
   <script src="/static/app.js?v={{ static_version('app.js') }}" defer></script>
   <script src="/static/events.js?v={{ static_version('events.js') }}" defer></script>
   <script src="/static/assistant.js?v={{ static_version('assistant.js') }}" defer></script>
+  <script src="/static/tasks.js?v={{ static_version('tasks.js') }}" defer></script>
   <script src="/static/polls.js?v={{ static_version('polls.js') }}" defer></script>
   <script src="/static/notify.js?v={{ static_version('notify.js') }}" defer></script>
 </body>

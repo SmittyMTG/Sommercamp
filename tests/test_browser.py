@@ -60,8 +60,8 @@ def page(browser):
 
 def test_alle_ansichten_passen_auf_kleine_handys(page):
     page.set_viewport_size({"width": 320, "height": 640})
-    for screen in ("home", "calendar", "polls", "costs", "more"):
-        page.click(f"#mainNav [data-screen={screen}]")
+    for screen in ("home", "calendar", "tasks", "polls", "costs", "more"):
+        page.click("#moreButton" if screen == "more" else f"#mainNav [data-screen={screen}]")
         page.wait_for_timeout(500)
         assert page.evaluate("document.querySelector('.screen.active').id") == f"screen-{screen}"
         assert not page.evaluate("(() => { const s = document.querySelector('.app-shell'); return s.scrollWidth > s.clientWidth })()"), screen
@@ -77,7 +77,7 @@ def test_zurueck_fuehrt_zur_vorigen_ansicht(page):
     page.click("#mainNav [data-screen=calendar]")
     page.click("#mainNav [data-screen=costs]")
     page.click("#mainNav [data-screen=costs]")  # zweimal dieselbe zählt nur einmal
-    page.click("#mainNav [data-screen=more]")
+    page.click("#moreButton")
     page.click("#screen-more [data-goto=display]")
     page.click("#screen-display .back-button")
     page.wait_for_selector("#screen-more.active")
@@ -113,7 +113,7 @@ def test_ausgabe_verwerfen_fragt_nach(page):
 
 
 def test_ki_verbinden(page):
-    page.click("#mainNav [data-screen=more]")
+    page.click("#moreButton")
     page.click("[data-goto=assistant]")
     page.wait_for_function("document.getElementById('assistantUrl').value")
     assert page.input_value("#assistantUrl") == URL + "/mcp"
@@ -196,7 +196,7 @@ def test_installieren_und_meldungen_nur_am_handy(browser, page, agent, mobile):
         other.wait_for_timeout(500)
         for group in ("install", "notify"):
             assert bool(other.locator(f"[data-todo={group}]").count()) == mobile, group
-        other.click("#mainNav [data-screen=more]")
+        other.click("#moreButton")
         for row in ("#installApp", "#moreNotify"):
             assert other.is_visible(row) == mobile, row
     finally:
@@ -204,7 +204,7 @@ def test_installieren_und_meldungen_nur_am_handy(browser, page, agent, mobile):
 
 
 def test_iban_und_passwort_im_profil(page):
-    page.click("#mainNav [data-screen=more]")
+    page.click("#moreButton")
     page.click("#moreProfile")
     unfolded = lambda: page.evaluate("['iban', 'password'].filter((n) => !document.getElementById(n + 'Fields').inert)")
     page.click("#passwordFold .fold-toggle")
@@ -274,19 +274,19 @@ def test_linse_ruht_am_handy_bei_reduzierter_bewegung(browser, page):
 
 
 @pytest.mark.parametrize("hold", [0, 700])
-def test_linse_gleitet_von_home_zu_mehr(page, hold):
+def test_linse_gleitet_von_home_zu_finanzen(page, hold):
     """Kurzer Klick und langes Halten, so wie an einem PC mit abgeschalteten Animationen."""
     page.emulate_media(reduced_motion="reduce")
     page.evaluate("""() => { window.path = []; const l = document.querySelector('#mainNav .lens');
         const middle = () => { const b = l.getBoundingClientRect(); return b.x + b.width / 2; };
         new MutationObserver(() => path.push(middle())).observe(l, { attributes: true }); }""")
     center = lambda name: page.evaluate("(n) => { const b = document.querySelector(`#mainNav [data-screen=${n}]`).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }", name)
-    start, end = center("home")[0], center("more")[0]
-    page.mouse.move(*center("more"))
+    start, end = center("home")[0], center("costs")[0]
+    page.mouse.move(*center("costs"))
     page.mouse.down()
     page.wait_for_timeout(hold)
     page.mouse.up()
-    page.wait_for_selector("#screen-more.active")
+    page.wait_for_selector("#screen-costs.active")
     # Erst wenn sie angekommen ist: Vor dem ersten Bild steht --g auch auf 0
     page.wait_for_function("(end) => path.length && Math.abs(path.at(-1) - end) < 2 && Number(document.querySelector('#mainNav .lens').style.getPropertyValue('--g')) === 0", arg=end)
     path = page.evaluate("path")
@@ -330,13 +330,13 @@ def test_linse_rutscht_schon_beim_druecken(browser, page, touch):
             return Math.abs(m('#mainNav .lens') - m(s)) < 3; }""", arg=f"#mainNav [data-screen={name}]")
         active = lambda: other.evaluate("document.querySelector('.screen.active').id")
         cdp = context.new_cdp_session(other)
-        x, y = box("#mainNav [data-screen=more]")
+        x, y = box("#mainNav [data-screen=costs]")
         if touch:
             cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
         else:
             other.mouse.move(x, y)
             other.mouse.down()
-        near("more")
+        near("costs")
         assert active() == "screen-home"  # noch gedrückt
         # Weiterziehen geht von dort aus
         x, y = box("#mainNav [data-screen=polls]")
@@ -383,3 +383,46 @@ def test_umfrage_aus_whatsapp_und_suche(page):
     page.fill("#pollSearch", "")
     assert shown() == 2
     assert not page.evaluate("(() => { const s = document.querySelector('.app-shell'); return s.scrollWidth > s.clientWidth })()")
+
+
+def test_aufgaben(page):
+    page.click("#mainNav [data-screen=tasks]")
+    row = lambda name: page.locator(".task", has_text=name)
+    row("Packliste").get_by_text("Übernehmen").click()
+    page.wait_for_function("[...document.querySelectorAll('#taskList .group')][0].textContent.includes('Packliste')")
+    row("Packliste").get_by_text("Abgeben").wait_for()
+    page.click("#addTaskButton")
+    page.wait_for_timeout(700)
+    page.fill("#taskTitle", "Sonnencreme <b>")
+    due = page.evaluate("new Date().toLocaleDateString('sv-SE')")
+    page.fill("#taskDue", due)
+    page.click("#modalBody .person-chip >> text=Mara")
+    page.click("#modalSubmit")
+    row("Sonnencreme <b>").get_by_text("Heute").wait_for()
+    # Fälliges steht auch im Kalender und führt zurück zur Aufgabe
+    page.click("#mainNav [data-screen=calendar]")
+    page.click(f"#calGrid [data-day='{due}']")
+    assert page.locator("#calGrid .picked i.due").count() == 1
+    page.click("#eventTasks >> text=Sonnencreme")
+    row("Sonnencreme").locator(".task-check").click()
+    page.wait_for_selector(".task.done >> text=Sonnencreme")
+    # Privat: keine Personen zur Auswahl
+    page.click("#addTaskButton")
+    page.wait_for_timeout(700)
+    page.fill("#taskTitle", "Geheim")
+    page.check("#taskPrivate")
+    assert not page.is_visible("#taskPeople")
+    page.click("#modalSubmit")
+    row("Geheim").locator("[aria-label=Privat]").wait_for()
+
+
+def test_mehr_sitzt_oben(page):
+    """Dort ist unten nichts aktiv, die Linse verschwindet und kommt beim nächsten Punkt wieder."""
+    shown = lambda: page.evaluate("[...document.querySelectorAll('#mainNav .lens, #mainNav .lens-gl')].some((e) => getComputedStyle(e).visibility === 'visible')")
+    assert shown()
+    page.click("#moreButton")
+    page.wait_for_selector("#screen-more.active")
+    assert not shown() and not page.locator("#mainNav .active").count()
+    page.click("#mainNav [data-screen=tasks]")
+    page.wait_for_selector("#screen-tasks.active")
+    assert shown()

@@ -12,6 +12,7 @@ Arbeitsverzeichnis. Es gibt keinen Build-Schritt: Was in `static/` liegt, geht s
 | `auth.py` | Anmeldung und Sitzungen per Cookie, `current_user` und Admin-Prüfung |
 | `events.py` | Termine, Zu- und Absagen, Erinnerung am Vorabend ab 18 Uhr |
 | `pictures.py`, `photos.py` | Fotos zu kommenden Terminen, gesucht mit dem eigenen Sprachmodell |
+| `tasks.py` | Gemeinsame und private Aufgaben, Zuweisen, Fälligkeit |
 | `polls.py` | Umfragen, Stimmen, Erinnerung nach einem Tag |
 | `push.py` | Meldungen aufs Handy (Web Push), Geräte und Schalter je Art |
 | `reminders.py` | Hintergrund-Schleife, ruft alle fünf Minuten die Erinnerungen auf |
@@ -24,7 +25,7 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
 ### Wichtig zu wissen
 
 - **Meldungen:** `push.notify(db, user_ids, art, titel, text, ansicht, tag)` ist der einzige Einstieg.
-  Arten: `money`, `event`, `poll`, `reminder`. Wer etwas selbst auslöst, bekommt keine Meldung.
+  Arten: `money`, `event`, `task`, `poll`, `reminder`. Wer etwas selbst auslöst, bekommt keine Meldung.
   Installieren und Meldungen einschalten bietet die App nur am Handy an (`isMobile` in `app.js`).
 - **Terminbilder:** `pictures.wake` läuft nach jeder Änderung an Terminen und alle fünf Minuten und versorgt alle
   kommenden Termine ohne Bild. Der Titel entscheidet, der Ort hilft nur, wenn er unklar ist. Bei einem Film sucht
@@ -32,6 +33,8 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
   gemeinfreie Fotos bei Openverse. Ohne Anmeldung sind dort zehn Suchen am Tag frei, der Rest wird
   nachgeholt. Heikle Themen, Fehler und Ausfälle ergeben gar kein Bild. Das Bild steht schon in der ausgelieferten Seite
   (`events.next_event`), damit beim Laden nichts umspringt. Ohne `OLLAMA_URL` ist alles aus.
+- **Aufgaben:** Gemeinsame sehen alle, jeder darf sie übernehmen und abhaken, ändern nur wer sie angelegt hat und
+  Admins. Private sieht nur, wer sie angelegt hat, auch Admins nicht. Fälliges steht auch im Kalender.
 - **Zurück:** Jede Ansicht ist ein Eintrag im Verlauf (`rememberScreen` in `app.js`). Zurück führt zur vorigen Ansicht
   an dieselbe Stelle, bei offenem Fenster schließt es erst das Fenster.
 - **Alte Umfragen:** `polls.import_poll` trägt eine Umfrage aus WhatsApp samt Datum und Stimmen nach, ohne Meldung und

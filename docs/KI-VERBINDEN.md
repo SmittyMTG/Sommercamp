@@ -52,8 +52,9 @@ mit Schlüssel, die offizielle MCP-Bibliothek in beiden Fassungen.
 
 | Bereich | Werkzeuge |
 |---|---|
-| Lesen | `get_overview`, `list_events`, `list_polls`, `list_expenses`, `get_history` |
+| Lesen | `get_overview`, `list_events`, `list_tasks`, `list_polls`, `list_expenses`, `get_history` |
 | Termine | `create_event`, `update_event`, `delete_event`, `answer_event` |
+| Aufgaben | `create_task`, `update_task`, `complete_task`, `take_task`, `delete_task` |
 | Umfragen | `create_poll`, `import_poll` (aus WhatsApp), `vote`, `close_poll`, `delete_poll` |
 | Geld | `add_expense`, `update_expense`, `delete_expense`, `record_payment` |
 | Eigenes Konto | `set_color`, `set_iban`, `set_notifications` |

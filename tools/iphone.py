@@ -15,8 +15,8 @@ with sync_playwright() as p:
     page.fill("[name=password]", "test")
     page.tap("button[type=submit]")
     page.wait_for_selector("#mainNav")
-    for screen in ("home", "calendar", "polls", "costs", "more"):
-        page.tap(f"#mainNav [data-screen={screen}]")
+    for screen in ("home", "calendar", "tasks", "polls", "costs", "more"):
+        page.tap("#moreButton" if screen == "more" else f"#mainNav [data-screen={screen}]")
         page.wait_for_timeout(2500)
         page.screenshot(path=f"/out/{screen}.png")
     print("WebKit", browser.version, "| JS-Fehler:", errors or "keine")

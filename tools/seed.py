@@ -9,6 +9,7 @@ import events  # noqa: E402
 import main  # noqa: E402
 import polls  # noqa: E402
 import push  # noqa: E402
+import tasks  # noqa: E402
 from database import SessionLocal, User, pwd_context  # noqa: E402
 
 PEOPLE = [("Smitty", "admin", "#ffd400"), ("Henning", "user", "#6ea8ff"), ("Mara", "user", "#ff9f5a"),
@@ -37,6 +38,9 @@ def fill(db) -> None:
     today = events.now_berlin().replace(hour=19, minute=0, second=0, microsecond=0)
     events.create_event(db, who["Tom"], events.EventData(title="Grillen am See", place="Baggersee", start=today + timedelta(days=3), user_ids=ids("alle")))
     events.create_event(db, who["Smitty"], events.EventData(title="Sommercamp", place="Kroatien", start=today + timedelta(days=40), end=today + timedelta(days=47), all_day=True, user_ids=ids("alle")))
+    for by, title, days, names in (("Tom", "Zelt besorgen", 9, "Mara Tom"), ("Smitty", "Packliste schreiben", None, ""), ("Lena", "Fähre buchen", 20, "Henning")):
+        tasks.create_task(db, who[by], tasks.TaskData(title=title, due=days and (today + timedelta(days=days)).date(), user_ids=ids(names)))
+    tasks.create_task(db, who["Mara"], tasks.TaskData(title="Reisepass suchen", private=True))
     poll = polls.create_poll(db, who["Mara"], polls.NewPoll(question="Wann fahren wir los?", options=["Freitagabend", "Samstag früh", "Egal"], max_choices=2))
     first = db.query(polls.PollOption).filter_by(poll_id=poll.id).first()
     polls.cast_vote(db, who["Mara"], poll.id, [first.id])

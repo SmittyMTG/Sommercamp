@@ -173,7 +173,7 @@ def test_beide_fassungen(tool):
     assert "2026-07-28" in tool.rpc("server/discover", meta, head("server/discover")).json()["result"]["supportedVersions"]
     tools = tool.rpc("tools/list", meta, head("tools/list")).json()["result"]["tools"]
     # Ohne readOnlyHint behandelt ChatGPT auch Lesen als Änderung
-    assert {t["name"] for t in tools if t["annotations"]["readOnlyHint"]} == {"get_overview", "list_events", "list_polls", "list_expenses", "get_history"}
+    assert {t["name"] for t in tools if t["annotations"]["readOnlyHint"]} == {"get_overview", "list_events", "list_tasks", "list_polls", "list_expenses", "get_history"}
     assert tool.rpc("tools/list", meta, head("tools/call")).json()["error"]["code"] == -32020
     assert tool.rpc("foo", meta, head("foo")).status_code == 404
 
@@ -241,6 +241,22 @@ def test_umfrage_nachtragen_beenden_loeschen(tool, login, sent):
     assert tool.call("close_poll", id=poll["id"]) == {"beendet": True} and tool.call("list_polls") == []
     assert tool.call("close_poll", id=poll["id"], closed=False) == {"beendet": False}
     assert tool.call("delete_poll", id=poll["id"]) == {"geloescht": True}
+
+
+def test_aufgaben(tool, login, sent):
+    shared = tool.call("create_task", title="Zelt", people=["Tom"], due="2027-07-09")["id"]
+    secret = tool.call("create_task", title="Geschenk", private=True)["id"]
+    assert [s[:3] for s in sent] == [("task", ["Tom"], "Zelt")]
+    assert [t["id"] for t in tool.call("get_overview")["meine_aufgaben"]] == [secret]
+    tool.call("update_task", id=shared, title="Großes Zelt")
+    assert tool.call("list_tasks")[0] | {"id": 0} == {"id": 0, "title": "Großes Zelt", "due": "2027-07-09", "private": False, "creator": "Mara", "done": False, "people": ["Tom"]}
+    tool.call("update_task", id=shared, due="")
+    as_user(tool, login, "Tom")
+    assert [(t["id"], t["due"]) for t in tool.call("list_tasks")] == [(shared, None)]
+    assert "gibt es nicht" in tool.call("complete_task", id=secret) and "Fehler" in tool.call("delete_task", id=shared)
+    assert tool.call("take_task", id=shared, mine=False) == {"uebernommen": False}
+    assert tool.call("complete_task", id=shared) == {"erledigt": True} and tool.call("list_tasks") == []
+    assert tool.call("list_tasks", include_done=True)[0]["erledigt_von"] == "Tom"
 
 
 def test_eigenes_profil(tool, login):

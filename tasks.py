@@ -1,0 +1,188 @@
+"""Aufgaben: gemeinsame, die alle sehen und jeder übernehmen oder abhaken darf, und private,
+die nur sieht, wer sie angelegt hat. Auch Admins sehen fremde private Aufgaben nicht.
+"""
+from datetime import date, datetime
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy.orm import Session
+
+import push
+from auth import current_user
+from database import Base, User, get_db
+from events import DAYS
+
+
+class Task(Base):
+    __tablename__ = "tasks"
+    id = Column(Integer, primary_key=True)
+    title = Column(String(120), nullable=False)
+    due = Column(Date, nullable=True, index=True)
+    private = Column(Boolean, nullable=False, default=False)
+    creator_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    done_at = Column(DateTime, nullable=True)  # leer = offen
+    done_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class TaskPerson(Base):
+    __tablename__ = "task_people"
+    __table_args__ = (UniqueConstraint("task_id", "user_id"),)
+    id = Column(Integer, primary_key=True)
+    task_id = Column(Integer, ForeignKey("tasks.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+
+
+class TaskData(BaseModel):
+    title: str
+    due: date | None = None
+    private: bool = False
+    user_ids: list[int] = []
+
+
+def _is_admin(user: User) -> bool:
+    return (user.role or "").strip().lower() == "admin"
+
+
+def list_tasks(db: Session, me: User) -> list[dict]:
+    """Offene zuerst, was früher fällig ist oben. Danach Erledigtes, das neueste oben."""
+    names = dict(db.query(User.id, User.username))
+    people: dict[int, list[int]] = {}
+    for p in db.query(TaskPerson).order_by(TaskPerson.id):
+        if p.user_id in names:
+            people.setdefault(p.task_id, []).append(p.user_id)
+    seen = db.query(Task).filter((Task.creator_id == me.id) | ~Task.private).all()
+    still = sorted((t for t in seen if not t.done_at), key=lambda t: (t.due or date.max, t.id))
+    done = sorted((t for t in seen if t.done_at), key=lambda t: t.done_at, reverse=True)
+    return [
+        {
+            "id": t.id,
+            "title": t.title,
+            "due": t.due.isoformat() if t.due else None,
+            "private": t.private,
+            "creator": names.get(t.creator_id, "?"),
+            "people": [{"id": i, "name": names[i]} for i in people.get(t.id, [])],
+            "mine": t.private or me.id in people.get(t.id, []),
+            "done": bool(t.done_at),
+            "done_by": names.get(t.done_by) if t.done_at else None,
+            "can_edit": t.creator_id == me.id or _is_admin(me),
+        }
+        for t in still + done
+    ]
+
+
+def _visible(db: Session, me: User, task_id: int) -> Task:
+    task = db.get(Task, task_id)
+    # Bei fremden privaten dieselbe Antwort wie bei gelöschten, sonst verrät sie, dass es sie gibt
+    if not task or (task.private and task.creator_id != me.id):
+        raise HTTPException(404, "Diese Aufgabe gibt es nicht mehr")
+    return task
+
+
+def _own(db: Session, me: User, task_id: int) -> Task:
+    task = _visible(db, me, task_id)
+    if task.creator_id != me.id and not _is_admin(me):
+        raise HTTPException(403, "Das darf nur, wer die Aufgabe erstellt hat")
+    return task
+
+
+def _save(db: Session, me: User, task: Task, data: TaskData) -> Task:
+    title = data.title.strip()
+    if not title:
+        raise HTTPException(400, "Bitte eine Aufgabe eingeben")
+    if len(title) > 120:
+        raise HTTPException(400, "Die Aufgabe ist zu lang")
+    if data.private and task.creator_id != me.id:
+        # Sonst verschwände sie für alle, auch für den Admin, der den Schalter umlegt
+        raise HTTPException(403, "Privat stellen kann nur, wer die Aufgabe erstellt hat")
+    wanted = set() if data.private else set(data.user_ids)
+    if not wanted <= {i for (i,) in db.query(User.id)}:
+        raise HTTPException(400, "Diese Person gibt es nicht")
+    task.title, task.due, task.private = title, data.due, data.private
+    db.add(task)
+    db.flush()
+    before = {p.user_id: p for p in db.query(TaskPerson).filter(TaskPerson.task_id == task.id)}
+    for uid, person in before.items():
+        if uid not in wanted:
+            db.delete(person)
+    new = wanted - set(before)
+    db.add_all(TaskPerson(task_id=task.id, user_id=uid) for uid in sorted(new))
+    db.commit()
+    until = f", bis {DAYS[task.due.weekday()]}, {task.due.day}.{task.due.month}." if task.due else ""
+    if not task.done_at:
+        push.notify(db, new - {me.id}, "task", task.title, f"Aufgabe von {me.username} für dich{until}", "tasks", f"task-{task.id}")
+    return task
+
+
+def create_task(db: Session, me: User, data: TaskData) -> Task:
+    return _save(db, me, Task(creator_id=me.id), data)
+
+
+def update_task(db: Session, me: User, task_id: int, data: TaskData) -> Task:
+    return _save(db, me, _own(db, me, task_id), data)
+
+
+def set_done(db: Session, me: User, task_id: int, done: bool) -> None:
+    """Abhaken darf jeder, der die Aufgabe sieht. Wer es war, steht dabei."""
+    task = _visible(db, me, task_id)
+    if done != bool(task.done_at):
+        task.done_at, task.done_by = (datetime.utcnow(), me.id) if done else (None, None)
+        db.commit()
+
+
+def take_task(db: Session, me: User, task_id: int, mine: bool) -> None:
+    """Sich selbst eintragen oder wieder austragen."""
+    task = _visible(db, me, task_id)
+    if task.private:
+        raise HTTPException(400, "Private Aufgaben gehören immer dir")
+    person = db.query(TaskPerson).filter_by(task_id=task_id, user_id=me.id).first()
+    if mine and not person:
+        db.add(TaskPerson(task_id=task_id, user_id=me.id))
+    elif person and not mine:
+        db.delete(person)
+    db.commit()
+
+
+def delete_task(db: Session, me: User, task_id: int) -> None:
+    task = _own(db, me, task_id)
+    db.query(TaskPerson).filter(TaskPerson.task_id == task_id).delete()
+    db.delete(task)
+    db.commit()
+
+
+router = APIRouter(prefix="/api/tasks")
+
+
+@router.get("")
+def get_tasks(me: User = Depends(current_user), db: Session = Depends(get_db)):
+    return list_tasks(db, me)
+
+
+@router.post("")
+def post_task(data: TaskData, me: User = Depends(current_user), db: Session = Depends(get_db)):
+    return {"id": create_task(db, me, data).id}
+
+
+@router.put("/{task_id}")
+def put_task(task_id: int, data: TaskData, me: User = Depends(current_user), db: Session = Depends(get_db)):
+    update_task(db, me, task_id, data)
+    return {"ok": True}
+
+
+@router.put("/{task_id}/done")
+def put_done(task_id: int, done: bool, me: User = Depends(current_user), db: Session = Depends(get_db)):
+    set_done(db, me, task_id, done)
+    return {"ok": True}
+
+
+@router.put("/{task_id}/mine")
+def put_mine(task_id: int, mine: bool, me: User = Depends(current_user), db: Session = Depends(get_db)):
+    take_task(db, me, task_id, mine)
+    return {"ok": True}
+
+
+@router.delete("/{task_id}")
+def remove_task(task_id: int, me: User = Depends(current_user), db: Session = Depends(get_db)):
+    delete_task(db, me, task_id)
+    return {"ok": True}

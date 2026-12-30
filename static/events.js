@@ -21,6 +21,7 @@
   let loaded = "";
   let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   let picked = null; // "2027-07-10" oder null
+  let tasks = []; // offene mit Datum, siehe tasks.js
 
   const pad = (n) => String(n).padStart(2, "0");
   const key = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -52,8 +53,9 @@
       if (i >= 35 && d.getMonth() !== month.getMonth()) break;
       const k = key(d);
       const here = events.filter((e) => on(e, k));
-      const dots = here.slice(0, 3).map((e) => `<i style="--tag-color:${USER_COLORS[e.creator] || "#fff"}"></i>`).join("");
-      cells.push(`<button type="button" data-day="${k}" class="${d.getMonth() === month.getMonth() ? "" : "other "}${k === today ? "today " : ""}${k === picked ? "picked" : ""}" aria-label="${text(k, { day: "numeric", month: "long" })}${here.length ? `, ${here.length} Termine` : ""}" aria-pressed="${k === picked}">${d.getDate()}<span>${dots}</span></button>`);
+      const due = tasks.filter((t) => t.due === k);
+      const dots = due.slice(0, 1).map(() => `<i class="due"></i>`).join("") + here.slice(0, due.length ? 2 : 3).map((e) => `<i style="--tag-color:${USER_COLORS[e.creator] || "#fff"}"></i>`).join("");
+      cells.push(`<button type="button" data-day="${k}" class="${d.getMonth() === month.getMonth() ? "" : "other "}${k === today ? "today " : ""}${k === picked ? "picked" : ""}" aria-label="${text(k, { day: "numeric", month: "long" })}${here.length ? `, ${here.length} Termine` : ""}${due.length ? `, ${due.length} Aufgaben` : ""}" aria-pressed="${k === picked}">${d.getDate()}<span>${dots}</span></button>`);
     }
     grid.innerHTML = cells.join("");
   }
@@ -97,7 +99,11 @@
     heading.textContent = picked ? text(picked, { weekday: "long", day: "numeric", month: "long" }) : "Nächste Termine";
     document.getElementById("eventAll").classList.toggle("hidden", !picked);
     list.replaceChildren(...shown.map(card));
-    if (!shown.length) list.innerHTML = `<div class="empty-state"><p>${picked ? "Nichts geplant." : "Noch keine Termine."}</p></div>`;
+    const due = tasks.filter((t) => !picked || t.due === picked);
+    const box = document.getElementById("eventTasks");
+    box.classList.toggle("hidden", !due.length);
+    box.innerHTML = due.map((t) => `<button type="button" class="group-row clickable"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6.500l1.800 1.800 3.200-3.600M3.500 16.500l1.800 1.800 3.200-3.600M12.500 7h8M12.500 17h8"/></svg><span><b>${escapeHtml(t.title)}</b><small>${escapeHtml([text(t.due, { weekday: "short", day: "numeric", month: "short" }), t.private ? "Privat" : t.people.map((p) => p.name).join(", ")].filter(Boolean).join(" · "))}</small></span></button>`).join("");
+    if (!shown.length && !(picked && due.length)) list.innerHTML = `<div class="empty-state"><p>${picked ? "Nichts geplant." : "Noch keine Termine."}</p></div>`;
   }
 
   // Home zeigt den nächsten eigenen Termin groß, zwei weitere als Zeilen
@@ -253,6 +259,8 @@
     if (Math.abs(dx) > 50 && Math.abs(dx) > 1.6 * Math.abs(dy)) turn(dx < 0 ? 1 : -1);
     from = null;
   }, { passive: true });
+  document.getElementById("eventTasks").addEventListener("click", (ev) => { if (ev.target.closest("button")) goToScreen("tasks"); });
+  document.addEventListener("taskschange", (ev) => { tasks = ev.detail; renderMonth(); renderList(); });
   document.getElementById("eventAll").addEventListener("click", () => { picked = null; renderMonth(); renderList(); });
   document.getElementById("addEventButton").addEventListener("click", () => edit(null));
 

@@ -13,6 +13,7 @@ Dunkles, flüssiges Glas wie bei Apple. Ruhig und erwachsen, nicht verspielt.
 - Beträge stehen rechts und fett, Datum und Person klein darunter.
 - Icons sind Linien-SVGs der Klasse `ico`, keine Emojis.
 - Keine Erklärtexte. Ein Knopf sagt, was er tut.
+- „Mehr“ sitzt oben neben dem Profilbild, unten sind höchstens fünf Punkte: Mehr passen am Handy nicht nebeneinander.
 - Die untere Leiste bleibt beim Scrollen gleich groß, die Linse darin lässt sich ziehen.
   Beim Drücken rutscht sie sofort zum gedrückten Punkt, die Ansicht wechselt beim Loslassen.
 - Fotos zeigen, wo es welche gibt. Kein Kreis mit Anfangsbuchstaben auf Namenskarten.

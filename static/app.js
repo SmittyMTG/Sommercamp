@@ -112,9 +112,11 @@ function goToScreen(name, opts = {}) {
   }
   const isSubpage = ["profile", "display", "notify", "assistant"].includes(name);
   document.querySelectorAll("#mainNav .filter").forEach((b) => {
-    // Unterseiten haben keinen eigenen Reiter, sie gehören zu "Mehr".
-    b.classList.toggle("active", b.dataset.screen === (isSubpage ? "more" : name));
+    b.classList.toggle("active", b.dataset.screen === name);
   });
+  // "Mehr" und seine Unterseiten haben unten keinen Reiter, dort ruht die Linse nirgends
+  document.getElementById("mainNav").classList.toggle("no-tab", isSubpage || name === "more");
+  document.getElementById("moreButton").classList.toggle("active", name === "more");
   // Nur für diese Sitzung gemerkt: ein Reload (z. B. nach einem Update) bleibt,
   // wo man war — frisch geöffnet startet die App dagegen immer auf Home.
   sessionStorage.setItem("screen", name);

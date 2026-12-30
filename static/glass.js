@@ -247,7 +247,13 @@
     let frame = 0;
     let before = 0;
 
-    const activeBox = () => boxes[Math.max(0, tabs.findIndex((t) => t.classList.contains("active")))];
+    // Ohne aktiven Reiter (Ansicht "Mehr") bleibt sie unsichtbar stehen, wo sie war
+    let last = 0;
+    const activeBox = () => {
+      const i = tabs.findIndex((t) => t.classList.contains("active"));
+      if (i >= 0) last = i;
+      return boxes[last];
+    };
     const nearest = (x) => boxes.reduce((a, b) => (Math.abs(b.c - x) < Math.abs(a.c - x) ? b : a));
 
     function draw() {
