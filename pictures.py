@@ -28,7 +28,7 @@ class EventPicture(Base):
 
 def _source(event) -> str:
     # Die Kennung vorn wechselt mit dem Verfahren, dann bekommen alle Termine ein neues Bild
-    return f"foto\n{event.title}\n{event.place}"
+    return f"film\n{event.title}\n{event.place}"
 
 
 def paths(db: Session) -> dict[int, tuple[str, str]]:
@@ -68,12 +68,12 @@ def refresh(db: Session) -> None:
         picture = db.get(EventPicture, event_id)
         if picture and picture.source == source and picture.done:
             continue
-        title, place = event.title, event.place
+        title, place, year = event.title, event.place, event.start.year
         tries = picture.tries if picture and picture.source == source else 0
         # Vor dem langen Warten freigeben, sonst blockiert SQLite die anderen
         db.commit()
         try:
-            photo, done = photos.find(title, place, names), True
+            photo, done = photos.find(title, place, names, year), True
         except photos.Unusable as err:
             log.warning("Bild zu Termin %s: %s", event_id, err)
             photo, done = None, tries + 1 >= MAX_TRIES

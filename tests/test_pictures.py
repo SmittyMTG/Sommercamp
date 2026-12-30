@@ -21,17 +21,21 @@ def jpeg(size=(1600, 1000)):
 def web(monkeypatch, tmp_path):
     """Statt Ollama und Openverse: feste Antworten. asked und urls sammeln, was hinausgeht."""
     state = {"check": {"activity": "Grillen", "critical": False, "searches": ["bbq lake", "summer party"]}, "recheck": {"critical": True},
+             "film": 1, "crop": 1, "films": [{"id": "tt0000001", "name": "Weltende", "releaseInfo": "2099"}, {"id": "tt0000002", "name": "Weltende", "releaseInfo": "2008"}],
              "choice": 2, "photo": jpeg(), "down": None, "asked": [], "urls": [],
              "found": [{"id": ID % i, "title": "Lake", "filetype": "jpg"} for i in range(3)]}
 
     def ask(system, user, schema, images=()):
         state["asked"].append((user, len(images)))
-        return {photos.CHECK: state["check"], photos.RECHECK: state["recheck"], photos.CHOOSE: {"choice": state["choice"]}}[system]
+        return {photos.CHECK: state["check"], photos.RECHECK: state["recheck"], photos.CHOOSE: {"choice": state["choice"]},
+                photos.PICK_FILM: {"choice": state["film"]}, photos.CROP: {"choice": state["crop"]}}[system]
 
     def download(url):
         state["urls"].append(url)
         if state["down"]:
             raise state["down"]
+        if url.startswith(photos.FILMS):
+            return json.dumps({"metas": state["films"]}).encode()
         return json.dumps({"results": state["found"]}).encode() if "?q=" in url else state["photo"]
 
     monkeypatch.setattr(photos, "_ask", ask)
@@ -102,6 +106,54 @@ def test_duesterer_filmtitel_ist_erlaubt(web):
     web["check"] = {"activity": "Sie sehen einen Film", "critical": True, "searches": ["cinema", "film"]}
     web["recheck"] = {"critical": False}
     assert photos.find("Doomsday", "Kino")
+
+
+CINEMA = {"activity": "Sie sehen einen Film", "film": "Weltende", "critical": False, "searches": ["cinema", "film"]}
+
+
+def test_film_bekommt_sein_eigenes_bild(login, web, tmp_path):
+    web["check"] = CINEMA
+    tom = login("Tom")
+    event_id, _ = new(tom, "Weltende")
+    refresh()
+    with Image.open(tmp_path / picture(tom, event_id).rsplit("/", 1)[1]) as image:
+        assert image.size == photos.SIZE
+    assert web["urls"] == [photos.FILMS + "Weltende.json", photos.FILM_PICTURE + "tt0000001/img"]
+    films = next(user for user, _ in web["asked"] if "filme" in user)
+    assert films["jahr"] == 2099 and films["filme"] == ["1: Weltende (2099)", "2: Weltende (2008)"]
+
+
+@pytest.mark.parametrize("change", [{"film": 0}, {"film": 9}, {"films": []}, {"films": [{"id": "../boese", "name": "x"}]}])
+def test_unbekannter_film_bekommt_ein_foto(web, change):
+    web["check"] = CINEMA
+    web.update(change)
+    assert photos.find("Weltende", "Kino") and web["urls"][-1].startswith(photos.SEARCH)
+    assert not any("boese" in u for u in web["urls"])
+
+
+def test_film_verraet_keine_namen(web):
+    web["check"] = CINEMA | {"film": "Weltende mit Tom/../?x"}
+    photos.find("Weltende mit Tom", "Kino", ["Tom"])
+    assert web["urls"][0] == photos.FILMS + "Weltende%20mit%20x.json"
+
+
+@pytest.mark.parametrize("code, error", [(404, None), (500, photos.Unusable)])
+def test_filmsuche_gestoert(web, monkeypatch, code, error):
+    """Ohne Filmbild lieber ein Foto. Bei einer Störung lieber später noch einmal."""
+    web["check"] = CINEMA
+    download = photos._download
+
+    def broken(url):
+        if url.startswith(photos.FILM_PICTURE):
+            raise urllib.error.HTTPError(url, code, "", {}, None)
+        return download(url)
+
+    monkeypatch.setattr(photos, "_download", broken)
+    if error:
+        with pytest.raises(error):
+            photos.find("Weltende", "Kino")
+    else:
+        assert photos.find("Weltende", "Kino")
 
 
 @pytest.mark.parametrize("title", ["Operettenabend", "Herr der Ringe: Mordor", "Totti gucken", "Dönerwettessen"])

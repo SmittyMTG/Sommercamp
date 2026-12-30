@@ -27,8 +27,9 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
   Arten: `money`, `event`, `poll`, `reminder`. Wer etwas selbst auslöst, bekommt keine Meldung.
   Installieren und Meldungen einschalten bietet die App nur am Handy an (`isMobile` in `app.js`).
 - **Terminbilder:** `pictures.wake` läuft nach jeder Änderung an Terminen und alle fünf Minuten und versorgt alle
-  kommenden Termine ohne Bild. Das Modell macht aus dem Titel Suchbegriffe, `photos.py` sucht damit gemeinfreie Fotos
-  bei Openverse, das Modell wählt aus den Treffern. Ohne Anmeldung sind dort zehn Suchen am Tag frei, der Rest wird
+  kommenden Termine ohne Bild. Der Titel entscheidet, der Ort hilft nur, wenn er unklar ist. Bei einem Film sucht
+  `photos.py` ihn bei Cinemeta und nimmt sein Querformat-Bild, das Modell wählt Film und Ausschnitt. Sonst sucht es
+  gemeinfreie Fotos bei Openverse. Ohne Anmeldung sind dort zehn Suchen am Tag frei, der Rest wird
   nachgeholt. Heikle Themen, Fehler und Ausfälle ergeben das Standardbild. Ohne `OLLAMA_URL` ist alles aus.
 - **Alte Umfragen:** `polls.import_poll` trägt eine Umfrage aus WhatsApp samt Datum und Stimmen nach, ohne Meldung und
   Erinnerung. Sie bleibt offen und ist als „Aus WhatsApp“ gekennzeichnet, weil eine Person die Stimmen für alle eingibt.
