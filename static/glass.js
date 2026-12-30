@@ -1,61 +1,122 @@
-/* Liquid Glass: Nachwackeln beim Antippen und wandernder Tropfen in der Tab-Leiste.
+/* Liquid Glass: ziehbare Linse in der Tab-Leiste und ein knappes Nachgeben beim Drücken.
    Rein optisch und unabhängig von app.js — fällt die Datei aus, läuft alles weiter. */
 (() => {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
-  const WOBBLE = ".primary,.secondary,.icon-button,.tiny,.pager-page,.pager-nav,.jump-top-btn,.beneficiary-chip,.payer-dropdown-trigger,.list-card,.money-flow-card";
-  // Knöpfe dürfen kräftig wackeln, große Kacheln nur leicht (sonst wirkt es unruhig).
-  const strengthOf = (el) => (el.matches(".list-card,.money-flow-card,.payer-dropdown-trigger") ? 0.022 : 0.085);
-
-  function wobble(el, k = strengthOf(el)) {
-    if (calm.matches || !el.animate) return;
-    const at = (f) => `${1 + k * f} ${1 - k * f}`;
-    el.animate(
-      { scale: ["1 1", at(1), at(-0.75), at(0.45), at(-0.22), at(0.08), "1 1"] },
-      { duration: 620, easing: "ease-out" }
-    );
-  }
 
   document.addEventListener("pointerdown", (e) => {
-    const el = e.target.closest?.(WOBBLE);
-    if (el && !el.disabled) wobble(el);
+    const el = e.target.closest?.(".primary,.secondary,.icon-button,.tiny,.pager-page,.pager-nav,.beneficiary-chip");
+    if (!el || el.disabled || calm.matches || !el.animate) return;
+    el.animate({ scale: [1, 0.96, 1.008, 1] }, { duration: 340, easing: "ease-out" });
   }, { passive: true });
 
   document.querySelectorAll(".filter-row").forEach((row) => {
-    const drop = document.createElement("span");
-    drop.className = "liquid-drop";
-    drop.setAttribute("aria-hidden", "true");
-    row.prepend(drop);
-    row.classList.add("has-drop");
-    let last = null;
+    const tabs = [...row.querySelectorAll(".filter")];
+    if (!tabs.length) return;
 
-    function place(animate) {
-      const tab = row.querySelector(".filter.active");
-      if (!tab || !tab.offsetWidth) return;
-      const next = { l: tab.offsetLeft, t: tab.offsetTop, w: tab.offsetWidth, h: tab.offsetHeight };
-      const css = (r) => ({ left: `${r.l}px`, top: `${r.t}px`, width: `${r.w}px`, height: `${r.h}px` });
-      if (last && last.l === next.l && last.t === next.t && last.w === next.w && last.h === next.h) return;
-      Object.assign(drop.style, css(next));
-      if (animate && last && !calm.matches && drop.animate) {
-        // Unterwegs zieht sich der Tropfen über beide Tabs lang, wird dabei
-        // flacher und schwappt am Ziel einmal über.
-        const l = Math.min(last.l, next.l);
-        const right = Math.max(last.l + last.w, next.l + next.w);
-        const dir = Math.sign(next.l - last.l);
-        const thin = next.h * 0.2;
-        drop.animate([
-          css(last),
-          { ...css({ l, t: next.t + thin / 2, w: right - l, h: next.h - thin }), offset: 0.35 },
-          { ...css({ l: next.l + dir * 5, t: next.t - 1.5, w: next.w - 4, h: next.h + 3 }), offset: 0.65 },
-          { ...css({ l: next.l - dir * 2, t: next.t + 1, w: next.w + 3, h: next.h - 2 }), offset: 0.83 },
-          css(next),
-        ], { duration: 560, easing: "ease-out" });
-      }
-      last = next;
+    const lens = document.createElement("div");
+    lens.className = "lens";
+    lens.setAttribute("aria-hidden", "true");
+    const copy = `<div class="lens-copy">${tabs.map(() => "<span></span>").join("")}</div>`;
+    lens.innerHTML = `${copy}<div class="lens-rim cool">${copy}</div><div class="lens-rim warm">${copy}</div>`;
+    const copies = [...lens.querySelectorAll(".lens-copy")];
+    copies.forEach((c) => [...c.children].forEach((s, i) => { s.textContent = tabs[i].textContent; }));
+    row.append(lens);
+    row.classList.add("has-lens");
+
+    // x = Mitte, w = Breite, g = wie weit die Linse angehoben ist (0..1); v* = Tempo.
+    const s = { x: 0, w: 0, g: 0, vx: 0, vw: 0, vg: 0 };
+    let boxes = [];
+    let drag = null;
+    let frame = 0;
+    let before = 0;
+
+    const activeBox = () => boxes[Math.max(0, tabs.findIndex((t) => t.classList.contains("active")))];
+    const nearest = (x) => boxes.reduce((a, b) => (Math.abs(b.c - x) < Math.abs(a.c - x) ? b : a));
+
+    function draw() {
+      const g = Math.max(0, Math.min(1, s.g));
+      const w = s.w + 14 * g;
+      const left = s.x - w / 2;
+      lens.style.setProperty("--g", g.toFixed(3));
+      lens.style.width = `${w}px`;
+      lens.style.transform = `translateX(${left}px) scaleY(${1 + 0.16 * g})`;
+      // Kopie deckungsgleich über die echten Tabs legen, dann um die Linsenmitte
+      // vergrößern; am Rand gestaucht und je Farbe leicht versetzt.
+      const zoom = [1 + 0.13 * g, 1 - 0.16 * g, 1 - 0.24 * g];
+      const shift = [0, -2.5 * g, 2.5 * g];
+      copies.forEach((c, i) => {
+        const z = zoom[i];
+        c.style.transform = `translateX(${w / 2 - (s.x - boxes[0].l) * z + shift[i]}px) scale(${z},${z / (1 + 0.16 * g)})`;
+      });
     }
 
-    place(false);
-    new MutationObserver(() => place(true)).observe(row, { subtree: true, attributes: true, attributeFilter: ["class"] });
-    // Schrift lädt nach oder das Fenster ändert sich: ohne Animation nachführen.
-    new ResizeObserver(() => place(false)).observe(row);
+    function tick(now) {
+      const dt = Math.min(0.032, (now - before) / 1000 || 0.016);
+      before = now;
+      const goal = drag?.moved ? { c: drag.x, w: nearest(drag.x).w } : activeBox();
+      const far = Math.abs(goal.c - s.x) > 3;
+      const lift = drag || far ? 1 : 0;
+      const step = (p, v, to, k, d) => { s[v] += (k * (to - s[p]) - d * s[v]) * dt; s[p] += s[v] * dt; };
+      step("x", "vx", goal.c, drag?.moved ? 900 : 260, drag?.moved ? 52 : 25);
+      step("w", "vw", goal.w, 260, 27);
+      step("g", "vg", lift, 340, 34);
+      const still = !drag && Math.abs(goal.c - s.x) < 0.1 && Math.abs(goal.w - s.w) < 0.1 && s.g < 0.004 && Math.abs(s.vx) < 1;
+      if (still) Object.assign(s, { x: goal.c, w: goal.w, g: 0, vx: 0, vw: 0, vg: 0 });
+      draw();
+      frame = still ? 0 : requestAnimationFrame(tick);
+    }
+    function run() {
+      if (!boxes.length) return;
+      if (calm.matches) { const b = activeBox(); Object.assign(s, { x: b.c, w: b.w, g: 0 }); draw(); return; }
+      if (!frame) { before = performance.now(); frame = requestAnimationFrame(tick); }
+    }
+
+    function measure() {
+      if (!tabs[0].offsetWidth) return;
+      boxes = tabs.map((t) => ({ t, l: t.offsetLeft, w: t.offsetWidth, c: t.offsetLeft + t.offsetWidth / 2 }));
+      copies.forEach((c) => [...c.children].forEach((el, i) => { el.style.width = `${boxes[i].w}px`; }));
+      const b = activeBox();
+      if (!drag && !frame) { Object.assign(s, { x: b.c, w: b.w }); draw(); }
+    }
+
+    const local = (e) => {
+      const first = boxes[0], last = boxes[boxes.length - 1];
+      return Math.max(first.c, Math.min(last.c, e.clientX - row.getBoundingClientRect().left - row.clientLeft));
+    };
+    row.addEventListener("pointerdown", (e) => {
+      if (e.button || !boxes.length) return;
+      drag = { id: e.pointerId, from: e.clientX, x: s.x, moved: false };
+      run();
+    });
+    row.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.moved && Math.abs(e.clientX - drag.from) < 6) return;
+      // Erst beim echten Ziehen einfangen, sonst käme ein normaler Tipp nicht beim Tab an.
+      if (!drag.moved) { drag.moved = true; row.setPointerCapture(e.pointerId); }
+      drag.x = local(e);
+      run();
+    });
+    let swallow = false;
+    function release(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      const { moved, x } = drag;
+      drag = null;
+      if (moved && e.type === "pointerup") {
+        const tab = nearest(x).t;
+        if (!tab.classList.contains("active")) tab.click();
+        swallow = true;
+        setTimeout(() => { swallow = false; }, 0);
+      }
+      run();
+    }
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    row.addEventListener("click", (e) => { if (swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+    measure();
+    new MutationObserver(run).observe(row, { subtree: true, attributes: true, attributeFilter: ["class"] });
+    // Schrift lädt nach oder das Fenster ändert sich: neu ausmessen.
+    new ResizeObserver(measure).observe(row);
+    document.fonts?.ready.then(measure);
   });
 })();

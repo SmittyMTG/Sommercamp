@@ -984,15 +984,17 @@ async function loadExpenses() {
     // z. B. offene Eingaben in dieser Ansicht unnötig zerstören.
     const signature = JSON.stringify(expenses);
     if (signature === lastExpensesSignature) return;
-    lastExpensesSignature = signature;
-    lastExpenses = expenses;
 
     const { me } = await fetchUsersAndMe();
+    lastExpensesSignature = signature;
+    lastExpenses = expenses;
     lastExpensesIsAdmin = !!me && isAdminRole(me.role);
     lastExpensesMeUsername = me ? me.username : null;
 
     renderExpenseList();
   } catch (err) {
+    // Kurzer Netzaussetzer (z. B. Wechsel WLAN/5G): schon geladene Daten stehen lassen.
+    if (lastExpensesSignature !== null) return;
     expenseListEl.innerHTML = `<div class="empty"><p>Ausgaben konnten nicht geladen werden.</p></div>`;
   }
 }
@@ -1028,6 +1030,7 @@ async function loadBalance() {
       `;
     }
   } catch (err) {
+    if (lastBalanceSignature !== null) return;
     balanceHeroEl.innerHTML = `<div class="muted">Saldo konnte nicht geladen werden.</div>`;
   }
 }
@@ -1558,7 +1561,7 @@ function buildMoneyFlowSvg(settlements) {
     const avatarPath = USER_AVATARS[username];
     const avatarSvg = avatarPath
       ? `<clipPath id="${clipId}"><circle cx="${avatarCx.toFixed(1)}" cy="${pillCenterY.toFixed(1)}" r="${NODE_AVATAR_R}"/></clipPath><image href="${avatarPath}" x="${(avatarCx - NODE_AVATAR_R).toFixed(1)}" y="${(pillCenterY - NODE_AVATAR_R).toFixed(1)}" width="${avatarD}" height="${avatarD}" clip-path="url(#${clipId})" preserveAspectRatio="xMidYMid slice"/>`
-      : `<circle cx="${avatarCx.toFixed(1)}" cy="${pillCenterY.toFixed(1)}" r="${NODE_AVATAR_R}" fill="var(--surface2)"/><text x="${avatarCx.toFixed(1)}" y="${pillCenterY.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${NODE_AVATAR_R}" font-weight="800" fill="var(--muted)">?</text>`;
+      : `<circle cx="${avatarCx.toFixed(1)}" cy="${pillCenterY.toFixed(1)}" r="${NODE_AVATAR_R}" fill="rgba(8,6,14,.72)"/><text x="${avatarCx.toFixed(1)}" y="${pillCenterY.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${NODE_AVATAR_R}" font-weight="800" fill="var(--muted)">?</text>`;
 
     const amountAnchor = side === "left" ? "end" : "start";
 
@@ -1786,6 +1789,7 @@ async function loadOpenSettlements() {
       );
     }
   } catch (err) {
+    if (lastOpenSettlementsSignature !== null) return;
     openSettlementsListEl.innerHTML = `<div class="empty"><p>Konnte nicht geladen werden.</p></div>`;
   }
 }
@@ -2165,6 +2169,7 @@ async function loadExpenseLog() {
     lastExpenseLog = await res.json();
     renderExpenseLog();
   } catch (err) {
+    if (lastExpenseLog?.length) return;
     expenseLogListEl.innerHTML = `<div class="empty-state"><p>Log konnte nicht geladen werden.</p></div>`;
   }
 }
