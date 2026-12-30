@@ -5,7 +5,6 @@
   const toggle = document.getElementById("notifyDevice");
   const note = document.getElementById("notifyNote");
   const kinds = document.getElementById("notifyKinds");
-  const card = document.getElementById("homeNotify");
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   let key = "";
 
@@ -66,8 +65,14 @@
     kinds.classList.toggle("off", !sub);
     // Anmeldung auffrischen, falls hier inzwischen jemand anderes angemeldet ist.
     if (sub) send("/api/push/devices", "POST", sub.toJSON()).catch(() => {});
-    const askable = supported ? Notification.permission === "default" : isIos && !isInstalled;
-    card.classList.toggle("hidden", !!sub || !askable || localStorage.getItem("notifyLater") === "1");
+    // Ohne Unterstützung (iPhone im Browser) steht stattdessen "App installieren" in der Liste
+    todos.set("notify", supported && !sub ? [{
+      title: "Meldungen einschalten", text: "Termine, Umfragen und Geld", later: true,
+      open: async () => {
+        await set(true);
+        if (!note.classList.contains("hidden")) goToScreen("notify");
+      },
+    }] : []);
   }
 
   async function set(on) {
@@ -85,14 +90,6 @@
   toggle.addEventListener("change", () => set(toggle.checked));
   kinds.addEventListener("change", (e) => {
     send("/api/push", "PATCH", { [e.target.dataset.kind]: e.target.checked }).catch((err) => { e.target.checked = !e.target.checked; say(err.message); });
-  });
-  document.getElementById("homeNotifyOn").addEventListener("click", async () => {
-    await set(true);
-    if (!note.classList.contains("hidden")) goToScreen("notify");
-  });
-  document.getElementById("homeNotifyLater").addEventListener("click", () => {
-    localStorage.setItem("notifyLater", "1");
-    card.classList.add("hidden");
   });
   // Nach dem Abmelden soll dieses Gerät keine Meldungen der Person mehr bekommen.
   document.querySelector(".logout-row").addEventListener("click", async (e) => {

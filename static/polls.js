@@ -3,7 +3,6 @@
    die Balken gleiten und nichts springt. */
 (() => {
   const list = document.getElementById("pollList");
-  const home = document.getElementById("homePolls");
   const CHECK = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.500l4 4 8-9"/></svg>`;
   const DOTS = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.900"/><circle cx="12" cy="12" r="1.900"/><circle cx="19" cy="12" r="1.900"/></g></svg>`;
   const cards = new Map();
@@ -68,15 +67,10 @@
     for (const [id, card] of cards) if (!seen.has(id)) { card.remove(); cards.delete(id); }
     document.getElementById("pollEmpty").classList.toggle("hidden", polls.length > 0);
 
-    const waiting = polls.filter((p) => !p.closed && !p.voted);
-    home.replaceChildren(...waiting.slice(0, 3).map((p) => {
-      const row = document.createElement("button");
-      row.type = "button";
-      row.className = "list-card clickable menu-row";
-      row.innerHTML = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>${escapeHtml(p.question)}<small>Du hast noch nicht abgestimmt</small></span>`;
-      row.addEventListener("click", () => goToScreen("polls"));
-      return row;
-    }));
+    todos.set("polls", polls.filter((p) => !p.closed && !p.voted).map((p) => ({
+      title: p.question, text: `${p.creator} fragt`,
+      open: () => { goToScreen("polls"); cards.get(p.id)?.scrollIntoView({ block: "center" }); },
+    })));
   }
 
   async function load() {

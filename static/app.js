@@ -518,6 +518,7 @@ async function uploadProfilePhoto(file) {
     applyAvatarToButton(data.avatar_path);
     const { me } = await fetchUsersAndMe();
     showProfilePhoto(data.avatar_path, me.username);
+    askForPhoto(data.avatar_path);
     showProfileNote("Foto gespeichert.", true);
   } catch (err) {
     showProfileNote(err instanceof TypeError ? "Keine Verbindung. Foto wurde nicht gespeichert." : err.message);
@@ -614,6 +615,10 @@ profileEl("glassReset").addEventListener("click", () => {
 });
 
 let screenBeforeProfile = "home";
+function askForPhoto(path) {
+  todos.set("photo", path ? [] : [{ title: "Profilbild einrichten", text: "Damit dich alle erkennen", later: true, open: openProfile }]);
+}
+
 function openProfile() {
   const current = document.querySelector(".screen.active").id.replace("screen-", "");
   if (current !== "profile") screenBeforeProfile = current;
@@ -2125,6 +2130,7 @@ fetchUsersAndMe().then(({ me }) => {
   if (!me) return;
   document.getElementById("homeGreeting").textContent = `Hallo, ${me.username}!`;
   document.getElementById("moreUsers").classList.toggle("hidden", !isAdminRole(me.role));
+  askForPhoto(me.avatar_path);
 });
 document.getElementById("homeDate").textContent = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
 document.getElementById("homeAddExpense").addEventListener("click", openAddExpenseModal);
@@ -2155,13 +2161,19 @@ const HINT_ICONS = {
   menu: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="12" cy="5" r="1.900"/><circle cx="12" cy="12" r="1.900"/><circle cx="12" cy="19" r="1.900"/></g></svg>`,
 };
 let installPrompt = null;
-installButton.classList.toggle("hidden", isInstalled || !(isIos || /Android/.test(navigator.userAgent)));
+function offerInstall(possible) {
+  installButton.classList.toggle("hidden", !possible);
+  todos.set("install", possible ? [{
+    title: "App installieren", text: isIos ? "Nötig für Meldungen" : "Vollbild, ohne Browser", later: true, open: () => installButton.click(),
+  }] : []);
+}
+offerInstall(!isInstalled && (isIos || /Android/.test(navigator.userAgent)));
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   installPrompt = e;
-  installButton.classList.remove("hidden");
+  offerInstall(true);
 });
-window.addEventListener("appinstalled", () => installButton.classList.add("hidden"));
+window.addEventListener("appinstalled", () => offerInstall(false));
 
 installButton.addEventListener("click", () => {
   if (installPrompt) {

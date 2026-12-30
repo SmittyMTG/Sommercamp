@@ -109,7 +109,20 @@
     home.querySelector("h3").textContent = next.title;
   }
 
-  const render = () => { renderMonth(); renderList(); renderHome(); };
+  function renderTodos() {
+    todos.set("events", upcoming().filter((e) => e.mine === "open").map((e) => ({
+      title: e.title, text: `Bist du dabei? ${when(e, { weekday: "short", day: "numeric", month: "short" })}`,
+      open: () => {
+        picked = e.start.slice(0, 10);
+        month = new Date(day(picked).getFullYear(), day(picked).getMonth(), 1);
+        render();
+        goToScreen("calendar");
+        heading.scrollIntoView({ block: "start" });
+      },
+    })));
+  }
+
+  const render = () => { renderMonth(); renderList(); renderHome(); renderTodos(); };
 
   async function load() {
     const fresh = await api("/api/events");

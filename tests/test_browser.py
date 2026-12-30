@@ -95,3 +95,23 @@ def test_ki_verbinden(page):
     page.click("#assistantList button")
     page.click("#confirmDialogOk")
     page.wait_for_selector("#assistantList", state="hidden")
+
+
+def test_aufgaben_auf_home(page):
+    page.wait_for_selector("[data-todo=events]")
+    groups = page.evaluate("[...document.querySelectorAll('#homeTodoList [data-todo]')].map((b) => b.dataset.todo)")
+    assert groups.count("events") == 2 and "photo" in groups and "polls" not in groups  # Mara hat selbst abgestimmt
+    page.click("[data-todo=photo]")
+    assert page.evaluate("document.querySelector('.screen.active').id") == "screen-profile"
+    page.click("#profileBack")
+    # Einladung öffnen und zusagen, danach ist die Aufgabe weg
+    page.click("[data-todo=events] >> nth=0")
+    page.click("#eventList [data-answer=yes]")
+    page.wait_for_function("document.querySelectorAll('[data-todo=events]').length === 1")
+    page.click("#mainNav [data-screen=home]")
+    page.click(".todo-row:has([data-todo=photo]) .icon-button")
+    assert not page.locator("[data-todo=photo]").count()
+    page.reload()
+    page.wait_for_selector("[data-todo=events]")
+    page.wait_for_timeout(500)
+    assert not page.locator("[data-todo=photo]").count()

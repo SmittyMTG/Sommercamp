@@ -46,9 +46,9 @@
           <p id="homeDate" class="muted"></p>
         </div>
 
-        <div id="homeNotify" class="list-card home-notify hidden"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20.500a2.200 2.200 0 0 0 4 0"/></svg><span>Meldungen einschalten?</span>
-          <button type="button" id="homeNotifyLater" class="icon-button" aria-label="Später"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/></svg></button>
-          <button type="button" id="homeNotifyOn" class="primary compact">Ja</button>
+        <div id="homeTodos" class="hidden">
+          <h2 class="home-section">Zu erledigen</h2>
+          <div id="homeTodoList" class="card group"></div>
         </div>
 
         <article class="card home-card clickable" data-goto="calendar">
@@ -74,7 +74,6 @@
         </article>
 
         <h2 class="home-section">Für dich</h2>
-        <div id="homePolls" class="stack"></div>
         <div class="home-tiles">
           <button type="button" class="card home-tile clickable" data-goto="costs" data-goto-view="open"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8 12.3 2.8 2.8L16.2 9.4"/></svg><span>Zu überweisen<small id="homeTodo">–</small></span></button>
           <button type="button" class="card home-tile clickable" id="homeAddExpense"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Ausgabe<small>eintragen</small></span></button>
@@ -365,6 +364,7 @@
   <script src="/static/glass.js?v={{ static_version('glass.js') }}" defer></script>
   <script>window.APP_VERSION = "{{ app_version() }}";</script>
   <script src="/static/flow.js?v={{ static_version('flow.js') }}" defer></script>
+  <script src="/static/todo.js?v={{ static_version('todo.js') }}" defer></script>
   <script src="/static/app.js?v={{ static_version('app.js') }}" defer></script>
   <script src="/static/events.js?v={{ static_version('events.js') }}" defer></script>
   <script src="/static/assistant.js?v={{ static_version('assistant.js') }}" defer></script>
