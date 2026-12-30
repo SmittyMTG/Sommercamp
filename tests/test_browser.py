@@ -257,3 +257,22 @@ def test_linse_gleitet_von_home_zu_mehr(page, hold):
     # Auf ausgelasteten Rechnern kommen nur wenige Bilder, ein Sprung hätte gar keins dazwischen
     assert len(between) >= 2, "springt statt zu gleiten"
     assert abs(path[-1] - end) < 2
+
+
+def test_terminbild_auf_home(page):
+    """Gezeichnetes Bild zeigen, bei fehlender Datei zurück zum Standardbild."""
+    picture = {"path": "/static/bg.svg"}
+
+    def events(route):
+        response = route.fetch()
+        route.fulfill(response=response, json=[e | {"picture": picture["path"]} for e in response.json()])
+
+    shows = lambda path: page.wait_for_function("(p) => { const i = document.querySelector('.home-event-img'); return i.getAttribute('src') === p && i.complete && i.naturalWidth > 0; }", arg=path)
+    shows("/static/event-kueste.jpg")
+    page.route("**/api/events", events)
+    page.reload()
+    shows("/static/bg.svg")
+    picture["path"] = "/static/uploads/events/fehlt.svg"
+    page.reload()
+    page.wait_for_selector("#homeEvent h3")
+    shows("/static/event-kueste.jpg")

@@ -1,0 +1,116 @@
+"""Bilder zu kommenden Terminen. Entstehen im Hintergrund, bis dahin (und bei heiklen
+Themen für immer) zeigt die App ihr Standardbild."""
+import logging
+import secrets
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from sqlalchemy import Column, ForeignKey, Integer, String
+from sqlalchemy.orm import Session
+
+import drawing
+from database import Base, SessionLocal
+
+log = logging.getLogger("uvicorn.error")
+FOLDER = Path(__file__).resolve().parent / "static" / "uploads" / "events"
+MAX_TRIES = 3
+AHEAD = 10  # so viele kommende Termine bekommen ein Bild
+
+
+class EventPicture(Base):
+    __tablename__ = "event_pictures"
+    event_id = Column(Integer, ForeignKey("events.id"), primary_key=True, autoincrement=False)
+    source = Column(String, nullable=False)  # Titel und Ort, zu denen das Bild gehört
+    file = Column(String, nullable=True)
+    tries = Column(Integer, nullable=False, default=0)
+    done = Column(Integer, nullable=False, default=0)  # 1 = fertig, auch ohne Bild
+
+
+def _source(event) -> str:
+    return f"{event.title}\n{event.place}"
+
+
+def paths(db: Session) -> dict[int, tuple[str, str]]:
+    return {p.event_id: (p.source, f"/static/uploads/events/{p.file}") for p in db.query(EventPicture).filter(EventPicture.file.isnot(None))}
+
+
+def path_for(event, known: dict[int, tuple[str, str]]) -> str | None:
+    # Nach einer Änderung passt das alte Bild nicht mehr, bis das neue da ist
+    source, path = known.get(event.id, (None, None))
+    return path if source == _source(event) else None
+
+
+def _remove(picture: EventPicture) -> None:
+    if picture.file:
+        (FOLDER / picture.file).unlink(missing_ok=True)
+        picture.file = None
+
+
+def refresh(db: Session) -> None:
+    from events import Event, now_berlin  # erst hier: events.py braucht dieses Modul beim Laden
+
+    known = {e.id for e in db.query(Event.id)}
+    for picture in db.query(EventPicture).all():
+        if picture.event_id not in known:
+            _remove(picture)
+            db.delete(picture)
+    db.commit()
+
+    today = now_berlin().replace(hour=0, minute=0, second=0, microsecond=0)
+    upcoming = [e.id for e in db.query(Event.id).filter(Event.end >= today).order_by(Event.start, Event.id).limit(AHEAD)]
+    for event_id in upcoming:
+        event = db.get(Event, event_id)
+        if not event:
+            continue
+        source = _source(event)
+        picture = db.get(EventPicture, event_id)
+        if picture and picture.source == source and picture.done:
+            continue
+        title, place = event.title, event.place
+        tries = picture.tries if picture and picture.source == source else 0
+        # Vor dem langen Warten freigeben, sonst blockiert SQLite die anderen
+        db.commit()
+        try:
+            svg, done = drawing.draw(title, place), True
+        except drawing.Unusable as err:
+            log.warning("Bild zu Termin %s unbrauchbar: %s", event_id, err)
+            svg, done = None, tries + 1 >= MAX_TRIES
+        db.expire_all()
+        if not db.get(Event, event_id):
+            continue  # inzwischen gelöscht
+        picture = db.get(EventPicture, event_id)
+        if not picture:
+            picture = EventPicture(event_id=event_id)
+            db.add(picture)
+        _remove(picture)
+        picture.source, picture.tries, picture.done = source, tries + 1, int(done)
+        if svg:
+            FOLDER.mkdir(parents=True, exist_ok=True)
+            # Zufälliger Name: nicht zu erraten, und der Browser zeigt nie ein altes Bild
+            picture.file = f"{secrets.token_urlsafe(12)}.svg"
+            (FOLDER / picture.file).write_text(svg, encoding="utf-8")
+        db.commit()
+
+
+# Nur einer zeichnet, und es wartet höchstens ein weiterer Durchlauf
+_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pictures")
+_waiting = threading.Event()
+
+
+def _run() -> None:
+    _waiting.clear()
+    try:
+        with SessionLocal() as db:
+            refresh(db)
+    except OSError as err:  # Modell nicht erreichbar, der nächste Durchlauf versucht es wieder
+        log.warning("Bilder: Modell nicht erreichbar (%s)", type(err).__name__)
+    except Exception:
+        log.exception("Bilder fehlgeschlagen")
+
+
+def wake(_=None) -> None:
+    """Nach jeder Änderung an Terminen und alle fünf Minuten (siehe reminders.py)."""
+    if drawing.URL and not _waiting.is_set():
+        _waiting.set()
+        _pool.submit(_run)

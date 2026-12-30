@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Session
 
+import pictures
 import push
 from auth import current_user
 from database import Base, User, get_db
@@ -19,7 +20,7 @@ from database import Base, User, get_db
 BERLIN = ZoneInfo("Europe/Berlin")
 DAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 # Wird nach jeder Änderung mit der Termin-ID aufgerufen (siehe gcal.py)
-listeners = []
+listeners = [pictures.wake]
 
 
 class Event(Base):
@@ -108,6 +109,7 @@ def list_events(db: Session, me: User) -> list[dict]:
     for p in db.query(EventPerson).order_by(EventPerson.id):
         if p.user_id in names:
             people.setdefault(p.event_id, []).append(p)
+    drawn = pictures.paths(db)
     return [
         {
             "id": e.id,
@@ -120,6 +122,7 @@ def list_events(db: Session, me: User) -> list[dict]:
             "people": [{"id": p.user_id, "name": names[p.user_id], "answer": p.answer} for p in people.get(e.id, [])],
             "mine": next((p.answer for p in people.get(e.id, []) if p.user_id == me.id), None),
             "can_edit": e.creator_id == me.id or _is_admin(me),
+            "picture": pictures.path_for(e, drawn),
         }
         for e in db.query(Event).order_by(Event.start, Event.id)
     ]
