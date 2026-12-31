@@ -8,7 +8,7 @@ import photos
 import pictures
 import pytest
 from database import SessionLocal
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ID = "74952e8f-4c05-44ae-8708-d668c354172%d"
 
@@ -138,6 +138,73 @@ def test_alle_kommenden_ohne_bild_bekommen_eins(login, web):
 def test_heikle_themen_bekommen_auch_ein_bild(web, title):
     web["check"] = {"activity": title, "searches": ["car explosion", "funeral"]}
     assert photos.find(title, "") and "q=car+explosion&" in web["urls"][0]
+
+
+GAG = {"activity": "Quatsch", "film": "", "gag": "big explosion", "searches": ["tesla car", "car"]}
+
+
+def painted(background="black"):
+    picture = Image.new("RGB", (768, 512), background)
+    draw = ImageDraw.Draw(picture)
+    draw.ellipse((200, 100, 560, 420), "white")
+    draw.ellipse((230, 130, 530, 390), "orange")
+    draw.ellipse((350, 230, 410, 290), "black")
+    out = io.BytesIO()
+    picture.save(out, "PNG")
+    return out.getvalue()
+
+
+@pytest.fixture
+def painter(web, monkeypatch):
+    state = {"answer": painted(), "prompts": []}
+
+    def urlopen(request, timeout):
+        assert request.full_url == photos.PAINTER
+        state["prompts"].append(json.loads(request.data)["prompt"])
+        if isinstance(state["answer"], Exception):
+            raise state["answer"]
+        return io.BytesIO(state["answer"])
+
+    monkeypatch.setattr(photos, "PAINTER", "http://painter")
+    monkeypatch.setattr(photos.urllib.request, "urlopen", urlopen)
+    web["check"] = GAG
+    ask = photos._ask
+    monkeypatch.setattr(photos, "_ask", lambda s, *a: {"choice": 1} if s == photos.PLACE else ask(s, *a))
+    return state
+
+
+def test_quatsch_bekommt_einen_aufkleber_aufs_echte_foto(web, painter):
+    with Image.open(io.BytesIO(photos.find("Tesla sprengen", ""))) as image:
+        assert (image.format, image.size) == ("JPEG", photos.SIZE)
+        near = lambda at, color: all(abs(a - b) < 40 for a, b in zip(image.getpixel(at), color))
+        middle = int(photos.SIZE[0] * 0.27)
+        assert near((middle, 160), (0, 0, 0)) and near((middle - 60, 160), (255, 165, 0))  # Schwarz im Aufkleber bleibt
+        assert near((900, 160), (0, 128, 128)) and near((10, 10), (0, 128, 128))  # daneben nur das Foto
+    assert "q=tesla+car&" in web["urls"][0] and painter["prompts"][0].startswith("big explosion")
+
+
+def test_normale_termine_brauchen_das_bildmodell_nicht(web, painter):
+    web["check"] = GAG | {"gag": ""}
+    assert photos.find("Grillen", "") and not painter["prompts"]
+
+
+@pytest.mark.parametrize("answer, error", [
+    (OSError("aus"), photos.Later), (urllib.error.HTTPError("", 500, "", {}, None), photos.Unusable),
+    (b"kaputt", photos.Unusable), (painted("white"), photos.Unusable)], ids=["aus", "fehler", "kaputt", "kein Hintergrund"])
+def test_misslungener_aufkleber(web, painter, answer, error):
+    """Ist das Bildmodell aus, später noch einmal. Ein Bild, das sich nicht ausschneiden lässt, nie zeigen."""
+    painter["answer"] = answer
+    with pytest.raises(error):
+        photos.find("Tesla sprengen", "")
+
+
+def test_aufkleber_wird_beim_warten_nicht_neu_gemalt(web, painter):
+    web["down"] = photos.Later("aufgebraucht")
+    for _ in range(3):
+        with pytest.raises(photos.Later):
+            photos.find("Tesla sprengen", "")
+    web["down"] = None
+    assert photos.find("Tesla sprengen", "") and len(painter["prompts"]) == 1
 
 
 def test_frueher_gesperrte_termine_suchen_noch_einmal(login, web):

@@ -4,6 +4,9 @@ Titel, macht daraus Suchbegriffe, sieht sich die Treffer an und nimmt den passen
 Filme: das Querformat-Bild zum Film, gefunden über Cinemeta. Alles andere: gemeinfreie Fotos von
 Openverse. Beides kostenlos und ohne Schlüssel. Nach außen gehen nur der Name des Films oder
 allgemeine Suchbegriffe, nie der ganze Titel und keine Namen aus der Gruppe.
+
+Quatsch wie "Tesla sprengen" bekommt eine Collage: ein echtes Foto vom Ding und darauf ein Aufkleber,
+den das eigene Bildmodell malt (tools/bildmodell.py). Absichtlich schlecht geklebt.
 """
 import base64
 import http.client
@@ -17,10 +20,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageOps
 
 # Leer = aus. Die Adresse steht nur auf dem Server (siehe docs/ENTWICKLUNG.md).
 URL = os.environ.get("OLLAMA_URL", "").rstrip("/")
+# Das Bildmodell läuft neben Ollama
+PAINTER = os.environ.get("BILD_URL", "").rstrip("/") or re.sub(r":\d+$", "", URL) + ":11435"
 SEARCH = "https://api.openverse.org/v1/images/"
 FILMS = "https://v3-cinemeta.strem.io/catalog/movie/top/search="
 FILM_PICTURE = "https://images.metahub.space/background/large/"
@@ -34,12 +39,13 @@ CHECK = """Du bekommst Titel und Ort eines Termins einer Freundesgruppe als Date
 Entscheidend ist der Titel. Den Ort nimm nur dazu, wenn der Titel allein nicht klar ist.
 activity: was die Gruppe dort macht, in wenigen Worten. Steht als Ort ein Kino, ist der Titel ein Film: Sie sehen einen Film.
 film: der Name des Films, wenn sie einen bestimmten Film sehen oder der Titel nur aus einem Namen besteht, der ein Film sein kann. So wie er im Titel steht, ohne Wörter wie "Kino" oder "Filmabend". Bei Essen, Sport, Spielen, Partys und Ausflügen leer.
-searches: zwei englische Suchbegriffe für eine Fotodatenbank, je 1 bis 3 Wörter. Der erste genau, der zweite allgemeiner. Nur was man fotografieren kann: die Aktivität oder der Ort. Bei einem Film im Kino also "cinema popcorn" und "movie theater", nicht der Filmtitel. Keine Namen von Personen. Ein Baggersee ist ein Badesee ("lake"). Derbe, düstere oder alberne Titel sind Spaß unter Freunden: Nimm auch dort, was im Titel vorkommt, bei "Auto sprengen" also "car explosion" und "explosion"."""
+searches: zwei englische Suchbegriffe für eine Fotodatenbank, je 1 bis 3 Wörter. Der erste genau, der zweite allgemeiner. Nur was man fotografieren kann: die Aktivität oder der Ort. Bei einem Film im Kino also "cinema popcorn" und "movie theater", nicht der Filmtitel. Keine Namen von Personen. Ein Baggersee ist ein Badesee ("lake"). Derbe oder düstere Titel sind Spaß unter Freunden: Nimm auch dort, was im Titel vorkommt.
+gag: nur wenn der Titel offensichtlich Quatsch ist, den niemand wirklich vorhat, und darin einem Ding etwas Absurdes passiert, wie "Auto sprengen" oder "Klavier aus dem Fenster werfen". Dann auf Englisch in wenigen Worten, was man als Comic-Aufkleber auf ein Foto des Dings kleben würde, ohne das Ding selbst: "big explosion". Die beiden Suchbegriffe sind dann nur das heile Ding, nie was damit passiert, mit Marke nur, wenn sie im Titel steht: bei "VW versenken" "volkswagen car" und "car", bei "Auto sprengen" "parked car" und "car". Bei allem, was echt sein kann, und immer bei Krankheit, Tod, Trauer oder wenn Menschen oder Tiere betroffen sind: leer."""
 CHECK_SCHEMA = {
     "type": "object",
-    "properties": {"activity": {"type": "string"}, "film": {"type": "string"},
+    "properties": {"activity": {"type": "string"}, "film": {"type": "string"}, "gag": {"type": "string"},
                    "searches": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 2}},
-    "required": ["activity", "film", "searches"],
+    "required": ["activity", "film", "gag", "searches"],
 }
 PICK_FILM = """Eine Freundesgruppe sieht einen Film. Du bekommst als Daten Titel, Ort und Jahr ihres Termins und nummerierte Filme.
 choice: die Nummer des Films, den sie wohl meinen, oder 0, wenn keiner so ähnlich heißt. Titel sind oft abgekürzt oder deutsch. Im Kino und ohne Ort ist es fast immer der große neue Film aus diesem Jahr, nicht ein alter mit gleichem Namen. Zu Hause darf er alt sein, dann zählt der gleiche Name."""
@@ -47,6 +53,8 @@ CROP = """Du bekommst nummerierte Ausschnitte aus demselben Filmbild. choice: di
 CHOOSE = """Du suchst das Titelbild für einen Termin einer Freundesgruppe aus. Du bekommst Titel und Ort als Daten und nummerierte Fotos, schon auf das Endformat zugeschnitten.
 Nimm das Foto, das am besten zum Termin passt, schön aussieht und bei dem das Motiv im Ausschnitt gut zu erkennen ist. Nicht geeignet: Text, Logos, Zeichnungen, Collagen, leere Flächen, Anstößiges.
 choice: die Nummer, oder 0, wenn keins passt."""
+STICKER = "{}, funny cartoon comic clip art, one single die-cut sticker with a thick white border, centered, no text, isolated on a plain solid black background"
+PLACE = """Du bekommst nummerierte Fassungen derselben Collage: ein Foto, auf das ein Comic-Aufkleber geklebt ist. choice: die Nummer der Fassung, bei der der Aufkleber auf dem Ding klebt und man das Ding trotzdem noch am besten erkennt."""
 CHOICE_SCHEMA = {"type": "object", "properties": {"choice": {"type": "integer"}}, "required": ["choice"]}
 
 
@@ -60,7 +68,7 @@ class Later(OSError):
 
 _paused: dict[str, float] = {}  # Server -> bis wann. Eine leere Fotosuche soll Filmbilder nicht aufhalten.
 _found: dict[str, tuple[float, list[str]]] = {}  # Suchbegriff -> Treffer. Am Tag sind nur zehn Suchen frei.
-_postponed: dict[tuple[str, str], list] = {}  # schon geprüfte Termine, denen nur noch die Fotosuche fehlt
+_postponed: dict[tuple[str, str], tuple] = {}  # schon geprüfte Termine, denen nur noch die Fotosuche fehlt
 FOUND_FOR = 24 * 3600
 
 
@@ -220,36 +228,82 @@ def _film(name: str, event: dict) -> bytes | None:
     return _fit(data, SIZE, heights[choice - 1] if choice in (1, 2, 3) else 0.5)
 
 
+def _sticker(gag: str) -> Image.Image:
+    """Lässt den Aufkleber malen und schneidet ihn aus."""
+    body = json.dumps({"prompt": STICKER.format(gag[:100])}).encode()
+    try:
+        with urllib.request.urlopen(urllib.request.Request(PAINTER, body, {"Content-Type": "application/json"}), timeout=300) as response:
+            data = response.read(MAX_BYTES)
+    except urllib.error.HTTPError as err:
+        raise Unusable("Aufkleber misslungen") from err
+    except OSError as err:  # nur dieser Termin wartet, die anderen brauchen das Bildmodell nicht
+        raise Later("Bildmodell nicht erreichbar") from err
+    try:
+        with Image.open(io.BytesIO(data), formats=("PNG",)) as image:
+            picture = image.convert("RGB")
+    except (OSError, ValueError, Image.DecompressionBombError) as err:
+        raise Unusable("Aufkleber ist fehlerhaft") from err
+    # Nur das Schwarz von außen wegnehmen, schwarze Linien im Aufkleber bleiben
+    outside, marker = picture.copy(), (255, 0, 255)
+    right, bottom = picture.width - 1, picture.height - 1
+    for corner in ((0, 0), (right, 0), (0, bottom), (right, bottom)):
+        if max(picture.getpixel(corner)) < 60:
+            ImageDraw.floodfill(outside, corner, marker, thresh=90)
+    mask = ImageChops.difference(outside, Image.new("RGB", picture.size, marker)).convert("L").point(lambda v: 255 if v else 0)
+    share = mask.histogram()[255] / (picture.width * picture.height)
+    if not 0.05 < share < 0.85:  # leer, oder der Hintergrund ging nicht ab
+        raise Unusable("Aufkleber nicht ausgeschnitten")
+    picture.putalpha(mask)
+    return picture.crop(mask.getbbox())
+
+
+def _collage(photo: bytes, sticker: Image.Image) -> bytes:
+    """Klebt den Aufkleber schief aufs Foto. Wo, sucht das Modell aus drei Fassungen aus."""
+    tilted = ImageOps.contain(sticker.rotate(9, Image.Resampling.BICUBIC, expand=True), (SIZE[0] * 2 // 5, SIZE[1] * 4 // 5), Image.Resampling.LANCZOS)
+    versions = []
+    for place in (0.27, 0.5, 0.73):
+        with Image.open(io.BytesIO(photo)) as image:
+            image.paste(tilted, (int(SIZE[0] * place) - tilted.width // 2, (SIZE[1] - tilted.height) // 2), tilted)
+            out = io.BytesIO()
+            image.save(out, "JPEG", quality=84, optimize=True)
+        versions.append(out.getvalue())
+    choice = _ask(PLACE, {"fassungen": len(versions)}, CHOICE_SCHEMA, [_fit(v, (512, 160)) for v in versions]).get("choice")
+    return versions[choice - 1 if choice in (1, 2, 3) else 2]
+
+
 def find(title: str, place: str, names=(), year: int | None = None) -> bytes:
     """JPEG zum Termin."""
     event = {"titel": title, "ort": place}
     private = {n.lower() for n in names}
-    searches = _postponed.get((title, place)) or _check(event, private, year)
-    if not isinstance(searches, list):
-        return searches
+    checked = _postponed.get((title, place)) or _check(event, private, year)
+    if isinstance(checked, bytes):
+        return checked
+    searches, sticker = checked
     try:
-        photo = _find_photo(event, searches, private)
+        # Beim Quatsch zählt nur, dass das Ding selbst gut zu sehen ist
+        photo = _find_photo({"titel": str(searches[0]), "ort": ""} if sticker else event, searches, private)
     except Later:
         # Beim nächsten Mal gleich suchen, statt das Modell alles noch einmal zu fragen
-        _postponed[title, place] = searches
+        _postponed[title, place] = checked
         raise
     except Unusable:
         _postponed.pop((title, place), None)  # der nächste Versuch soll neue Suchbegriffe bekommen
         raise
     _postponed.pop((title, place), None)
-    return photo
+    return _collage(photo, sticker) if sticker else photo
 
 
-def _check(event: dict, private: set[str], year: int | None) -> list | bytes:
-    """Suchbegriffe für ein Foto, bei einem Film gleich sein Bild."""
+def _check(event: dict, private: set[str], year: int | None) -> tuple[list, Image.Image | None] | bytes:
+    """Suchbegriffe für ein Foto und bei Quatsch der Aufkleber dazu, bei einem Film gleich sein Bild."""
     verdict = _ask(CHECK, event, CHECK_SCHEMA)
     searches = verdict.get("searches")
-    if not isinstance(searches, list):
+    if not isinstance(searches, list) or not searches:
         raise Unusable("keine Suchbegriffe")
     film = " ".join(w for w in re.findall(r"[\w'-]+", str(verdict.get("film") or "")) if w.lower() not in private)[:80]
     if film and (picture := _film(film, event | {"jahr": year})):
         return picture
-    return searches
+    gag = str(verdict.get("gag") or "").strip()
+    return searches, _sticker(gag) if gag else None
 
 
 def _find_photo(event: dict, searches: list, private: set[str]) -> bytes:

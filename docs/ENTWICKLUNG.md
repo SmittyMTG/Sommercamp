@@ -39,6 +39,16 @@ Terminbilder brauchen `OLLAMA_URL` (Adresse eines Ollama-Servers) in der Umgebun
 lesen können, genommen wird das Modell,
 das dort gerade geladen ist, denn andere nutzen die Grafikkarte mit.
 
+Aufkleber für Quatsch-Termine malt `tools/bildmodell.py` auf demselben Server, Port 11435. Woanders: `BILD_URL` setzen.
+Der Dienst heißt `bildmodell`, liegt in `/opt/bildmodell` und startet für jedes Bild `sd-cli` neu (rund 5 Sekunden,
+3 GB Grafikspeicher). `tools/deploy.sh` aktualisiert ihn nicht: Nach Änderungen die Datei als `dienst.py` dorthin
+kopieren und den Dienst neu starten. Nur die App darf den Port erreichen, das regelt die Firewall dort.
+
+- `programm/`: [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) für Linux mit CUDA, braucht `libgomp1`
+- `modelle/bild.gguf`: `leejet/FLUX.2-klein-4B-GGUF`, Q4_0
+- `modelle/text.gguf`: `Qwen/Qwen3-4B-GGUF`, Q4_K_M
+- `modelle/vae.safetensors`: `unsloth/FLUX.2-VAE`
+
 ## Störungen
 
 | Anzeichen | Ursache und Abhilfe |
