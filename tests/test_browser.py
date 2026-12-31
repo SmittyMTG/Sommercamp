@@ -480,6 +480,49 @@ def test_aufgaben(page):
     row("Geheim").get_by_text("Übernehmen").wait_for()
 
 
+def test_listen(page):
+    page.click("#mainNav [data-screen=tasks]")
+    card = lambda name: page.locator(".task-list", has_text=name)
+    # Zugeklappt nur der Stand. Was mir darin zugewiesen ist, steht auch oben.
+    assert "2 offen · Tom" in card("Einkaufen").inner_text()
+    assert "Einkaufen" in page.locator("#taskList > .group").first.locator(".task", has_text="Brötchen").inner_text()
+    page.click("#addTaskList")
+    page.wait_for_timeout(700)
+    page.fill("#taskListName", "Packen <i>")
+    page.click("#modalSubmit")
+    card("Packen <i>").get_by_text("Leer · Privat").wait_for()
+    # Neue Listen sind gleich offen
+    card("Packen").locator("[data-add]").click()
+    page.wait_for_timeout(700)
+    option = lambda key: page.locator(f"#modalBody [data-panel={key}]").inner_text()
+    assert (option("People"), option("Lists")) == ("Wer: frei", "Packen <i>")
+    page.fill("#taskTitle", "Schlafsack")
+    page.click("#modalSubmit")
+    card("Packen").locator(".task", has_text="Schlafsack").wait_for()
+    assert "1 offen" in card("Packen").inner_text() and not card("Packen").get_by_text("Übernehmen").count()
+    page.reload()
+    page.wait_for_selector("#curtain", state="detached")
+    page.wait_for_timeout(500)
+    folded = lambda name: card(name).locator(".fold-body").evaluate("(e) => e.inert && e.getBoundingClientRect().height < 1")
+    assert not folded("Packen") and folded("Einkaufen")
+    # In die geteilte Liste verschieben: Zur Auswahl stehen nur deren Leute
+    card("Packen").locator(".poll-menu").click()
+    page.wait_for_timeout(700)
+    page.click("#modalBody [data-panel=Lists]")
+    page.click("#taskLists >> text=Einkaufen")
+    page.click("#modalBody [data-panel=People]")
+    assert page.locator("#taskPeople .person-chip").all_inner_texts() == ["Mara", "Tom"]
+    page.click("#modalSubmit")
+    card("Einkaufen").locator(".task", has_text="Schlafsack").wait_for()
+    card("Einkaufen").locator(".task", has_text="Schlafsack").locator(".task-check").click()
+    card("Einkaufen").locator(".task.done", has_text="Schlafsack").wait_for()
+    card("Packen").locator("[data-edit]").click()
+    page.wait_for_timeout(600)
+    page.click("#taskListDelete")
+    page.click("#confirmDialogOk")
+    card("Packen").wait_for(state="detached")
+
+
 def test_mehr_sitzt_oben(page):
     """Dort ist unten nichts aktiv, die Linse verschwindet und kommt beim nächsten Punkt wieder."""
     shown = lambda: page.evaluate("[...document.querySelectorAll('#mainNav .lens, #mainNav .lens-gl')].some((e) => getComputedStyle(e).visibility === 'visible')")

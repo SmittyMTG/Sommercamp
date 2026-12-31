@@ -111,3 +111,74 @@ def test_reminder_nicht_in_der_vergangenheit(login, clock):
 @pytest.mark.parametrize("data", [{"title": "  "}, {"title": "x" * 121}, {"title": "x", "user_ids": [999]}, {"title": "x", "due": "bald"}])
 def test_unsinn(login, data):
     assert login("Mara").post("/api/tasks", json=data).status_code in (400, 422)
+
+
+def new_list(client, name="Einkaufen", **data):
+    answer = client.post("/api/tasks/lists", json={"name": name, **data})
+    assert answer.status_code == 200, answer.text
+    return answer.json()["id"]
+
+
+def lists(client):
+    return {x["name"]: [p["name"] for p in x["people"]] for x in client.get("/api/tasks/lists").json()}
+
+
+def test_liste_ist_privat_bis_jemand_dazukommt(login, ids, sent):
+    mara, tom, admin = login("Mara"), login("Tom"), login("Smitty")
+    list_id = new_list(mara)
+    task_id = new(mara, title="Kohle", list_id=list_id)
+    for other in (tom, admin):
+        assert lists(other) == {} and find(other, task_id) is None
+        answers = [other.put(f"/api/tasks/lists/{list_id}", json={"name": "x"}), other.delete(f"/api/tasks/lists/{list_id}"),
+                   other.post("/api/tasks", json={"title": "x", "list_id": list_id}), other.put(f"/api/tasks/{task_id}/done?done=true")]
+        assert {a.status_code for a in answers} == {404}
+    # Zuweisen geht nur an Leute, die sie auch sehen
+    assert mara.put(f"/api/tasks/{task_id}", json={"title": "Kohle", "user_ids": [ids["Tom"]]}).status_code == 400
+    assert not sent
+    mara.put(f"/api/tasks/lists/{list_id}", json={"name": "Einkauf", "user_ids": [ids["Tom"]]})
+    assert sent == [("task", ["Tom"], "Einkauf", "Mara teilt diese Liste mit dir")]
+    assert lists(tom) == lists(mara) == {"Einkauf": sorted(["Mara", "Tom"], key=ids.get)}
+    assert find(tom, task_id)["list"] == "Einkauf" and find(admin, task_id) is None
+    # Mitmachen darf Tom, die Liste selbst ändern nicht
+    bread = new(tom, title="Brötchen", list_id=list_id, user_ids=[ids["Tom"]])
+    assert tom.put(f"/api/tasks/{task_id}/done?done=true").status_code == 200 and find(mara, task_id)["done_by"] == "Tom"
+    assert tom.put(f"/api/tasks/lists/{list_id}", json={"name": "x"}).status_code == 403
+    assert tom.delete(f"/api/tasks/lists/{list_id}").status_code == 403
+    # Wieder heraus: Tom sieht nichts mehr und ist auch nicht mehr eingetragen
+    mara.put(f"/api/tasks/lists/{list_id}", json={"name": "Einkauf"})
+    assert lists(tom) == {} and find(tom, bread) is None and find(mara, bread)["people"] == []
+    assert mara.delete(f"/api/tasks/lists/{list_id}").status_code == 200
+    assert lists(mara) == {} and find(mara, task_id) is None and find(mara, bread) is None
+
+
+def test_verschieben(login, ids):
+    mara, tom = login("Mara"), login("Tom")
+    list_id = new_list(mara, user_ids=[ids["Tom"]])
+    task_id = new(mara, private=True)
+    mara.put(f"/api/tasks/{task_id}", json={"title": "Zelt", "list_id": list_id, "private": True})
+    assert find(tom, task_id) and not find(tom, task_id)["private"]  # die Liste entscheidet
+    mara.put(f"/api/tasks/{task_id}", json={"title": "Zelt"})
+    assert find(mara, task_id)["list_id"] == list_id  # ohne Angabe bleibt sie drin
+    # Wem die Liste gehört, darf fremde Aufgaben darin ändern, aber nicht herausholen
+    other = new(tom, list_id=list_id)
+    assert mara.put(f"/api/tasks/{other}", json={"title": "x"}).status_code == 200
+    assert mara.put(f"/api/tasks/{other}", json={"title": "x", "list_id": None}).status_code == 403
+    assert tom.put(f"/api/tasks/{other}", json={"title": "x", "list_id": None, "private": True}).status_code == 200
+    assert find(mara, other) is None
+
+
+def test_reminder_in_der_liste(login, ids, sent, db, clock):
+    mara, tom = login("Mara"), login("Tom")
+    list_id = new_list(mara, user_ids=[ids["Tom"]])
+    new(tom, list_id=list_id, remind_at="2027-07-08T18:30")
+    mara.put(f"/api/tasks/lists/{list_id}", json={"name": "Einkaufen"})
+    sent.clear()
+    clock("2027-07-08T18:30")
+    tasks.remind(db)
+    assert [s[1] for s in sent] == [["Mara"]]  # Tom sieht sie nicht mehr
+
+
+@pytest.mark.parametrize("data", [{"name": " "}, {"name": "x" * 41}, {"name": "x", "user_ids": [999]}])
+def test_unsinnige_liste(login, data):
+    assert login("Mara").post("/api/tasks/lists", json=data).status_code == 400
+    assert login().get("/api/tasks/lists").status_code == 401

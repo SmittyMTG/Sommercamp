@@ -625,6 +625,11 @@ select{-webkit-appearance:none;appearance:none;padding-right:42px;background-ima
 .task-options .set{--hue:var(--me-color,var(--yellow));--dye:30%;--glow:60%}.task-options [aria-expanded=true]{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--hue) 75%,transparent),inset 0 1.4px .7px rgba(255,255,255,.5)}
 .task-panel{animation:task-panel .3s var(--spring)}.task-panel.event-when{grid-template-columns:1fr auto}.task-panel.person-chips{margin:0}@keyframes task-panel{from{opacity:0;transform:translateY(-6px)}}
 @media (prefers-reduced-motion:reduce){.task-panel{animation:none}}
+.task-list+.task-list{margin-top:12px}.task-list .fold-toggle{min-height:62px}.task-list .fold-toggle>span{min-width:0}.task-list .fold-toggle :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.task-list .fold-toggle small{margin-top:2px;font-size:13px;font-weight:500;color:var(--muted)}
+/* Etwas breiter als die Karte innen, sonst schneidet das Zuklappen die Kreise links ab */
+.task-list-rows{min-height:0;overflow:hidden;margin:0 -12px;padding:0 12px}.task-list-rows>.task:first-child{border-top:1px solid rgba(255,255,255,.12)}.task-list-rows>.link-button{margin:4px 0 8px}
+.task-list-foot{display:flex;gap:8px;padding:8px 0 14px}.task-list-foot .compact{padding:9px 13px;font-size:13.5px}
+#taskList .view-heading-row .compact{padding:8px 13px;font-size:13.5px}
 #taskList>.home-section:first-child{margin-top:18px}#taskList>.link-button{margin-top:12px}
 :is(#eventTasks,#eventBusy){margin-top:12px}:is(#eventTasks,#eventBusy) span{min-width:0}:is(#eventTasks,#eventBusy) :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}:is(#eventTasks,#eventBusy) small{font-weight:500;color:var(--muted);margin-top:2px}
 .cal-grid i.due{border-radius:1.5px;background:#fff}.cal-grid i.busy{background:none;box-shadow:inset 0 0 0 1.2px var(--tag-color)}

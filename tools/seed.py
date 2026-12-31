@@ -42,6 +42,9 @@ def fill(db) -> None:
     for by, title, days, names in (("Tom", "Zelt besorgen", 9, "Mara Tom"), ("Smitty", "Packliste schreiben", None, ""), ("Lena", "Fähre buchen", 20, "Henning")):
         tasks.create_task(db, who[by], tasks.TaskData(title=title, due=days and (today + timedelta(days=days)).date(), user_ids=ids(names)))
     tasks.create_task(db, who["Mara"], tasks.TaskData(title="Reisepass suchen", private=True, remind_at=today + timedelta(days=2)))
+    shopping = tasks.create_list(db, who["Mara"], tasks.ListData(name="Einkaufen", user_ids=ids("Tom")))
+    for title, names in (("Kohle", ""), ("Brötchen", "Mara")):
+        tasks.create_task(db, who["Mara"], tasks.TaskData(title=title, list_id=shopping.id, user_ids=ids(names)))
     poll = polls.create_poll(db, who["Mara"], polls.NewPoll(question="Wann fahren wir los?", options=["Freitagabend", "Samstag früh", "Egal"], max_choices=2))
     first = db.query(polls.PollOption).filter_by(poll_id=poll.id).first()
     polls.cast_vote(db, who["Mara"], poll.id, [first.id])

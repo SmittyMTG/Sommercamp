@@ -12,7 +12,7 @@ Arbeitsverzeichnis. Es gibt keinen Build-Schritt: Was in `static/` liegt, geht s
 | `auth.py` | Anmeldung und Sitzungen per Cookie, `current_user` und Admin-Prüfung |
 | `events.py` | Termine, Zu- und Absagen, Erinnerung am Vorabend ab 18 Uhr |
 | `pictures.py`, `photos.py` | Fotos zu kommenden Terminen, gesucht mit dem eigenen Sprachmodell |
-| `tasks.py` | Gemeinsame und private Aufgaben, Zuweisen, Deadline, Reminder |
+| `tasks.py` | Gemeinsame und private Aufgaben, Listen, Zuweisen, Deadline, Reminder |
 | `polls.py` | Umfragen, Stimmen, Erinnerung nach einem Tag |
 | `push.py` | Meldungen aufs Handy (Web Push), Geräte und Schalter je Art |
 | `reminders.py` | Hintergrund-Schleife, ruft die Erinnerungen auf: Aufgaben jede Minute, alles andere alle fünf |
@@ -31,13 +31,17 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
   kommenden Termine ohne Bild. Der Titel entscheidet, der Ort hilft nur, wenn er unklar ist. Bei einem Film sucht
   `photos.py` ihn bei Cinemeta und nimmt sein Querformat-Bild, das Modell wählt Film und Ausschnitt. Sonst sucht es
   gemeinfreie Fotos bei Openverse. Ohne Anmeldung sind dort zehn Suchen am Tag frei, der Rest wird
-  nachgeholt, gemeinsame Termine zuerst. Ist ein Termin um, wird sein Bild gelöscht. Heikle Themen, Fehler und Ausfälle ergeben gar kein Bild. Das Bild steht schon in der ausgelieferten Seite
+  nachgeholt, gemeinsame Termine zuerst. Ist ein Termin um, wird sein Bild gelöscht. Heikle Themen, Fehler und
+  Ausfälle ergeben gar kein Bild. Das Bild steht schon in der ausgelieferten Seite
   (`events.next_event`), damit beim Laden nichts umspringt. Ohne `OLLAMA_URL` ist alles aus.
 - **Aufgaben:** Gemeinsame sehen alle, jeder darf sie übernehmen und abhaken, ändern nur wer sie angelegt hat und
   Admins. Private sieht nur, wer sie angelegt hat, auch Admins nicht. Fälliges steht auch im Kalender.
   Einen Schalter für privat gibt es nicht: Wer nur sich selbst auswählt (Standard), legt eine private an, ohne Auswahl
   ist sie frei für alle. Der Reminder (`remind_at`) geht an alle Zugewiesenen, sonst an die Person, die sie angelegt
   hat, und ist nach dem Verschicken leer.
+- **Listen für Aufgaben:** Wie bei Terminen privat, bis man Leute dazuholt. Eine Aufgabe in einer Liste sehen genau
+  deren Leute, `private` gilt dort nicht, und zuweisen geht nur an sie. Ändern darf sie auch, wem die Liste gehört,
+  verschieben nur, wer die Aufgabe angelegt hat. Aus der Liste heraus wird sie wieder privat. Löschen nimmt die Aufgaben mit.
 - **Zurück:** Jede Ansicht ist ein Eintrag im Verlauf (`rememberScreen` in `app.js`). Zurück führt zur vorigen Ansicht
   an dieselbe Stelle, bei offenem Fenster schließt es erst das Fenster.
 - **Alte Umfragen:** `polls.import_poll` trägt eine Umfrage aus WhatsApp samt Datum und Stimmen nach, ohne Meldung und

@@ -161,6 +161,7 @@ _ensure_column("users", "iban_name", "TEXT")
 _ensure_column("polls", "imported", "BOOLEAN", "NOT NULL DEFAULT 0")
 _ensure_column("events", "shared", "BOOLEAN", "NOT NULL DEFAULT 0")
 _ensure_column("tasks", "remind_at", "DATETIME")
+_ensure_column("tasks", "list_id", "INTEGER")
 
 
 # Analoge Selbst-Migration für Indizes: index=True auf einer Column wirkt nur bei

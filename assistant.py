@@ -518,14 +518,27 @@ def vote(db: Session, me: User, a: dict):
 
 def _task_view(t: dict) -> dict:
     view = {k: t[k] for k in ("id", "title", "due", "remind_at", "private", "creator", "done")} | {"people": [p["name"] for p in t["people"]]}
-    return view | ({"erledigt_von": t["done_by"]} if t["done"] else {})
+    return view | ({"liste": t["list"]} if t["list"] else {}) | ({"erledigt_von": t["done_by"]} if t["done"] else {})
+
+
+def _task_list(db: Session, me: User, name: str) -> dict:
+    """Liste nach Namen, Groß- und Kleinschreibung egal. Nur unter denen, die ich sehe."""
+    hits = [x for x in tasks.list_lists(db, me) if x["name"].casefold() == name.strip().casefold()]
+    if len(hits) != 1:
+        raise ToolError(f"Die Liste „{name}“ gibt es {'mehrmals, bitte erst umbenennen' if hits else 'nicht'}")
+    return hits[0]
 
 
 def list_tasks(db: Session, me: User, a: dict):
-    return [_task_view(t) for t in tasks.list_tasks(db, me) if a.get("include_done") or not t["done"]][:100]
+    inside = _task_list(db, me, a["list"])["id"] if a.get("list") else None
+    return [_task_view(t) for t in tasks.list_tasks(db, me) if (a.get("include_done") or not t["done"]) and inside in (None, t["list_id"])][:100]
 
 
 def create_task(db: Session, me: User, a: dict):
+    if a.get("list"):
+        data = tasks.TaskData(title=a["title"], due=a.get("due") or None, remind_at=a.get("remind_at") or None,
+                              list_id=_task_list(db, me, a["list"])["id"], user_ids=_ids(db, a.get("people", []), me))
+        return {"id": tasks.create_task(db, me, data).id, "angelegt": True}
     people = _ids(db, a.get("people", ["ich"] if a.get("private", True) else []), me)
     data = tasks.TaskData(title=a["title"], due=a.get("due") or None, remind_at=a.get("remind_at") or None,
                           private=a.get("private", set(people) == {me.id}), user_ids=people)
@@ -541,8 +554,14 @@ def update_task(db: Session, me: User, a: dict):
         # Wie im Fenster der App: Nur ich allein heißt privat, mit anderen ist sie gemeinsam
         people = _ids(db, a["people"], me)
         private = set(people) == {me.id} and old["creator"] == me.username
+    list_id = old["list_id"]
+    if "list" in a:
+        list_id = _task_list(db, me, a["list"])["id"] if a["list"] else None
+        if old["list_id"] and not list_id and "people" not in a:
+            # Aus einer Liste heraus erst einmal privat, sonst sähe sie plötzlich die ganze Gruppe
+            people, private = [], True
     tasks.update_task(db, me, a["id"], tasks.TaskData(
-        title=a.get("title", old["title"]), private=a.get("private", private), user_ids=people,
+        title=a.get("title", old["title"]), private=a.get("private", private), user_ids=people, list_id=list_id,
         **{k: (a[k] or None) if k in a else old[k] for k in ("due", "remind_at")}))
     return {"geaendert": True}
 
@@ -557,6 +576,30 @@ def take_task(db: Session, me: User, a: dict):
     mine = a.get("mine", True)
     tasks.take_task(db, me, a["id"], mine)
     return {"uebernommen": mine}
+
+
+def list_task_lists(db: Session, me: User, a: dict):
+    still = [t["list_id"] for t in tasks.list_tasks(db, me) if not t["done"]]
+    return [{"id": x["id"], "name": x["name"], "creator": x["creator"], "people": [p["name"] for p in x["people"]], "offen": still.count(x["id"])}
+            for x in tasks.list_lists(db, me)]
+
+
+def create_task_list(db: Session, me: User, a: dict):
+    return {"id": tasks.create_list(db, me, tasks.ListData(name=a["name"], user_ids=_ids(db, a.get("people", []), me))).id, "angelegt": True}
+
+
+def update_task_list(db: Session, me: User, a: dict):
+    old = next((x for x in tasks.list_lists(db, me) if x["id"] == a["id"]), None)
+    if not old:
+        raise ToolError("Diese Liste gibt es nicht")
+    people = _ids(db, a["people"], me) if "people" in a else [p["id"] for p in old["people"]]
+    tasks.update_list(db, me, a["id"], tasks.ListData(name=a.get("name", old["name"]), user_ids=people))
+    return {"geaendert": True}
+
+
+def delete_task_list(db: Session, me: User, a: dict):
+    tasks.delete_list(db, me, a["id"])
+    return {"geloescht": True}
 
 
 def delete_task(db: Session, me: User, a: dict):
@@ -668,7 +711,9 @@ _PEOPLE = {"type": "array", "items": _TEXT, "description": "Namen wie in get_ove
 _EVENT = {"title": _TEXT, "place": _TEXT, "start": _TIME, "end": _TIME, "all_day": {"type": "boolean"}, "people": _PEOPLE,
           "shared": {"type": "boolean", "description": "Für alle sichtbar, auch ohne Einladung"}}
 _TASK = {"title": {"type": "string", "maxLength": 120}, "people": _PEOPLE, "due": {"type": "string", "description": "Fällig am, JJJJ-MM-TT"},
-         "remind_at": {"type": "string", "description": "Reminder aufs Handy, deutsche Ortszeit, z. B. 2027-07-10T18:00"}, "private": {"type": "boolean"}}
+         "remind_at": {"type": "string", "description": "Reminder aufs Handy, deutsche Ortszeit, z. B. 2027-07-10T18:00"}, "private": {"type": "boolean"},
+         "list": {"type": "string", "description": "Name der Liste, siehe list_task_lists. Darin sehen sie genau die Leute der Liste. Leerer Text nimmt sie heraus"}}
+_TASK_LIST = {"name": {"type": "string", "maxLength": 40}, "people": _PEOPLE}
 _AMOUNT = {"type": "number", "exclusiveMinimum": 0, "description": "Gesamtbetrag in Euro"}
 _EXPENSE = {
     "title": {"type": "string", "maxLength": 40}, "amount": _AMOUNT, "people": _PEOPLE,
@@ -686,11 +731,15 @@ TOOLS = {t["spec"]["name"]: t for t in (
     _tool(update_event, "Termin ändern", "Ändert nur die angegebenen Felder. people ersetzt die ganze Gästeliste, wer herausfällt, sieht den Termin nicht mehr.", {"id": _ID, **_EVENT}, ("id",), destructive=True),
     _tool(delete_event, "Termin löschen", "Löscht einen Termin und sagt den Eingeladenen ab.", {"id": _ID}, ("id",), destructive=True),
     _tool(answer_event, "Zu- oder absagen", "Sagt für mich zu (coming true) oder ab.", {"id": _ID, "coming": {"type": "boolean"}}, ("id", "coming")),
-    _tool(list_tasks, "Aufgaben ansehen", "Gemeinsame Aufgaben der Gruppe und meine privaten, was zuerst fällig ist oben.", {"include_done": {"type": "boolean"}}, read=True),
+    _tool(list_tasks, "Aufgaben ansehen", "Gemeinsame Aufgaben der Gruppe, meine privaten und die aus meinen Listen, was zuerst fällig ist oben.", {"include_done": {"type": "boolean"}, "list": {"type": "string", "description": "Nur diese Liste, nach Namen"}}, read=True),
     _tool(create_task, "Aufgabe anlegen", "Legt eine Aufgabe an. Ohne people ist sie nur für mich und privat. Wer in people steht, bekommt sie zugewiesen und eine Meldung. Leere Liste bei people: frei für alle, die ganze Gruppe sieht sie. Der Reminder geht an alle Zugewiesenen, sonst an mich.", _TASK, ("title",)),
     _tool(update_task, "Aufgabe ändern", "Ändert nur die angegebenen Felder. people ersetzt alle Zugewiesenen, nur ich allein macht sie privat. Leerer Text bei due oder remind_at nimmt das Datum oder den Reminder weg. Nur eigene, Admins alle gemeinsamen.", {"id": _ID, **_TASK}, ("id",), destructive=True),
     _tool(complete_task, "Aufgabe abhaken", "Hakt eine Aufgabe ab, mit done false ist sie wieder offen.", {"id": _ID, "done": {"type": "boolean"}}, ("id",)),
     _tool(take_task, "Aufgabe übernehmen", "Trägt mich bei einer gemeinsamen Aufgabe ein, mit mine false wieder aus.", {"id": _ID, "mine": {"type": "boolean"}}, ("id",)),
+    _tool(list_task_lists, "Listen ansehen", "Meine Aufgabenlisten, etwa Einkaufen oder Packen, wer sie sieht und wie viel offen ist.", read=True),
+    _tool(create_task_list, "Liste anlegen", "Legt eine Liste für Aufgaben an. Ohne people sehe nur ich sie. Wer in people steht, sieht sie samt Aufgaben und bekommt eine Meldung.", _TASK_LIST, ("name",)),
+    _tool(update_task_list, "Liste ändern", "Ändert Namen oder Leute einer Liste. people ersetzt alle, wer herausfällt, sieht sie nicht mehr. Nur eigene.", {"id": _ID, **_TASK_LIST}, ("id",), destructive=True),
+    _tool(delete_task_list, "Liste löschen", "Löscht eine Liste samt allen Aufgaben darin, für alle. Nur eigene.", {"id": _ID}, ("id",), destructive=True),
     _tool(delete_task, "Aufgabe löschen", "Löscht eine Aufgabe für alle. Nur eigene, Admins alle gemeinsamen.", {"id": _ID}, ("id",), destructive=True),
     _tool(list_polls, "Umfragen ansehen", "Umfragen mit Stimmen und wer noch fehlt.", {"include_closed": {"type": "boolean"}}, read=True),
     _tool(create_poll, "Umfrage starten", "Stellt der ganzen Gruppe eine Frage mit 2 bis 12 Antworten und benachrichtigt alle. Bei offenen Fragen wie „wie viel wollt ihr ausgeben“ sinnvolle Antworten vorschlagen.", {

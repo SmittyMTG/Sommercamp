@@ -173,7 +173,7 @@ def test_beide_fassungen(tool):
     assert "2026-07-28" in tool.rpc("server/discover", meta, head("server/discover")).json()["result"]["supportedVersions"]
     tools = tool.rpc("tools/list", meta, head("tools/list")).json()["result"]["tools"]
     # Ohne readOnlyHint behandelt ChatGPT auch Lesen als Änderung
-    assert {t["name"] for t in tools if t["annotations"]["readOnlyHint"]} == {"get_overview", "list_events", "list_busy", "list_tasks", "list_polls", "list_expenses", "get_history"}
+    assert {t["name"] for t in tools if t["annotations"]["readOnlyHint"]} == {"get_overview", "list_events", "list_busy", "list_tasks", "list_task_lists", "list_polls", "list_expenses", "get_history"}
     assert tool.rpc("tools/list", meta, head("tools/call")).json()["error"]["code"] == -32020
     assert tool.rpc("foo", meta, head("foo")).status_code == 404
 
@@ -286,6 +286,26 @@ def test_aufgaben(tool, login, sent):
     assert tool.call("take_task", id=shared, mine=False) == {"uebernommen": False}
     assert tool.call("complete_task", id=shared) == {"erledigt": True} and tool.call("list_tasks") == []
     assert tool.call("list_tasks", include_done=True)[0]["erledigt_von"] == "Tom"
+
+
+def test_listen(tool, login, sent):
+    shop = tool.call("create_task_list", name="Einkaufen", people=["Tom"])["id"]
+    assert [s[1] for s in sent] == [["Tom"]]
+    coal = tool.call("create_task", title="Kohle", list="einkaufen")["id"]
+    assert "gibt es nicht" in tool.call("create_task", title="x", list="Baumarkt")
+    assert "Leute aus der Liste" in tool.call("create_task", title="x", list="Einkaufen", people=["Lena"])
+    assert tool.call("list_task_lists") == [{"id": shop, "name": "Einkaufen", "creator": "Mara", "people": ["Mara", "Tom"], "offen": 1}]
+    assert [(t["title"], t["liste"], t["people"]) for t in tool.call("list_tasks", list="Einkaufen")] == [("Kohle", "Einkaufen", [])]
+    # Heraus aus der Liste wird sie privat, nicht für alle sichtbar
+    tool.call("update_task", id=coal, list="")
+    assert tool.call("list_tasks")[0]["private"] and login("Tom").get("/api/tasks").json() == []
+    tool.call("update_task", id=coal, list="Einkaufen")
+    tool.call("update_task_list", id=shop, name="Grillen")
+    assert login("Tom").get("/api/tasks").json()[0]["list"] == "Grillen"
+    as_user(tool, login, "Tom")
+    assert "Fehler" in tool.call("delete_task_list", id=shop)
+    as_user(tool, login, "Mara")
+    assert tool.call("delete_task_list", id=shop) == {"geloescht": True} and tool.call("list_tasks") == []
 
 
 def test_aufgabe_ist_ohne_angabe_privat(tool):
