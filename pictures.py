@@ -60,6 +60,7 @@ def refresh(db: Session) -> None:
             db.delete(picture)
     db.commit()
 
+    later = None
     names = [n for (n,) in db.query(User.username)]
     for event_id in upcoming:
         event = db.get(Event, event_id)
@@ -75,6 +76,9 @@ def refresh(db: Session) -> None:
         db.commit()
         try:
             photo, done = photos.find(title, place, names, year), True
+        except photos.Later as err:  # die anderen trotzdem versorgen, Filme brauchen die Fotosuche nicht
+            later = err
+            continue
         except photos.Unusable as err:
             log.warning("Bild zu Termin %s: %s", event_id, err)
             photo, done = None, tries + 1 >= MAX_TRIES
@@ -93,6 +97,8 @@ def refresh(db: Session) -> None:
             picture.file = f"{secrets.token_urlsafe(12)}.jpg"
             (FOLDER / picture.file).write_bytes(photo)
         db.commit()
+    if later:
+        raise later
 
 
 # Nur einer sucht, und es wartet höchstens ein weiterer Durchlauf

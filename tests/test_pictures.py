@@ -43,6 +43,8 @@ def web(monkeypatch, tmp_path):
     monkeypatch.setattr(photos, "_ask", ask)
     monkeypatch.setattr(photos, "_download", download)
     monkeypatch.setattr(pictures, "FOLDER", tmp_path)
+    for memory in ("_found", "_postponed", "_paused"):
+        monkeypatch.setattr(photos, memory, {})
     return state
 
 
@@ -235,7 +237,8 @@ def test_nichts_passendes_gibt_nach_drei_versuchen_auf(login, web):
     web["choice"] = 0
     for _ in range(5):
         refresh()
-    assert len([u for u in web["urls"] if "?q=" in u]) == 2 * pictures.MAX_TRIES and picture(tom, event_id) is None
+    assert len([a for a in web["asked"] if a[1] == 3]) == 2 * pictures.MAX_TRIES
+    assert len([u for u in web["urls"] if "?q=" in u]) == 2 and picture(tom, event_id) is None
 
 
 def test_ausfall_zaehlt_nicht_als_versuch(login, web):
@@ -250,19 +253,76 @@ def test_ausfall_zaehlt_nicht_als_versuch(login, web):
     assert picture(tom, event_id)
 
 
+def test_ohne_freie_suche_kommen_filme_trotzdem(login, web, monkeypatch):
+    """Und wartende Termine fragen das Modell nicht alle fünf Minuten neu."""
+    tom = login("Tom")
+    grill, _ = new(tom, "Grillfest")
+    film, _ = new(tom, "Weltende", "2099-07-11T18:00")
+    ask, download = photos._ask, photos._download
+    monkeypatch.setattr(photos, "_ask", lambda s, u, *a: CINEMA if s == photos.CHECK and u["titel"] == "Weltende" else ask(s, u, *a))
+    empty = [True]
+
+    def limited(url):
+        if empty[0] and url.startswith(photos.SEARCH):
+            raise photos.Later("aufgebraucht")
+        return download(url)
+
+    monkeypatch.setattr(photos, "_download", limited)
+    with pytest.raises(photos.Later):
+        refresh()
+    assert picture(tom, film) and picture(tom, grill) is None
+    web["asked"].clear()
+    with pytest.raises(photos.Later):
+        refresh()
+    assert not web["asked"]
+    empty[0] = False
+    refresh()
+    assert picture(tom, grill)
+
+
+def test_gleiche_begriffe_kosten_nur_eine_suche(web):
+    for title in ("Grillen", "Grillfest"):
+        assert photos.find(title, "")
+    assert len([u for u in web["urls"] if "?q=" in u]) == 1
+
+
 def test_tageslimit_macht_pause(monkeypatch):
     calls = []
+    monkeypatch.setattr(photos, "_found", {})
 
     def limit(request, timeout):
         calls.append(request.full_url)
         raise urllib.error.HTTPError(request.full_url, 429, "", {}, None)
 
-    monkeypatch.setattr(photos.urllib.request, "urlopen", limit)
-    monkeypatch.setattr(photos, "_pause_until", 0.0)
+    monkeypatch.setattr(photos._web, "open", limit)
+    monkeypatch.setattr(photos, "_paused", {})
     for _ in range(3):
         with pytest.raises(photos.Later):
             photos._search("lake")
     assert len(calls) == 1
+    with pytest.raises(photos.Later):
+        photos._download(photos.FILMS + "x.json")
+    assert len(calls) == 2  # andere Server sind nicht betroffen
+
+
+def test_gestoertes_ipv6_haelt_nicht_auf(monkeypatch):
+    tried = []
+
+    class Fake:
+        def __init__(self, family, *_):
+            self.family = family
+
+        def connect(self, target):
+            tried.append(target[0])
+            if target[0] != "2.2.2.2":
+                raise TimeoutError
+
+        settimeout = close = lambda self, *_: None
+
+    six, four = photos.socket.AF_INET6, photos.socket.AF_INET
+    monkeypatch.setattr(photos.socket, "getaddrinfo", lambda *a, **k: [(six, 1, 6, "", ("::1", 443)), (four, 1, 6, "", ("1.1.1.1", 443)), (four, 1, 6, "", ("2.2.2.2", 443))])
+    monkeypatch.setattr(photos.socket, "socket", Fake)
+    assert photos._connect(("example.org", 443), 30).family == four and tried == ["1.1.1.1", "2.2.2.2"]
 
 
 def test_ohne_adresse_passiert_nichts(login, web):

@@ -6,10 +6,12 @@ Openverse. Beides kostenlos und ohne Schlüssel. Nach außen gehen nur der Name 
 allgemeine Suchbegriffe, nie der ganze Titel und keine Namen aus der Gruppe.
 """
 import base64
+import http.client
 import io
 import json
 import os
 import re
+import socket
 import time
 import urllib.error
 import urllib.parse
@@ -69,7 +71,10 @@ class Later(OSError):
     """Die Suche ist für heute aufgebraucht oder gestört."""
 
 
-_pause_until = 0.0
+_paused: dict[str, float] = {}  # Server -> bis wann. Eine leere Fotosuche soll Filmbilder nicht aufhalten.
+_found: dict[str, tuple[float, list[str]]] = {}  # Suchbegriff -> Treffer. Am Tag sind nur zehn Suchen frei.
+_postponed: dict[tuple[str, str], list] = {}  # schon geprüfte Termine, denen nur noch die Fotosuche fehlt
+FOUND_FOR = 24 * 3600
 
 
 def _model(path: str, body: dict | None = None):
@@ -107,16 +112,48 @@ def _ask(system: str, user: dict, schema: dict, images: list[bytes] = ()) -> dic
     return answer
 
 
+def _connect(address, timeout, source=None) -> socket.socket:
+    """IPv4 zuerst: Ist IPv6 im Netz gestört, wartet Python sonst bei jedem Abruf die volle Frist ab."""
+    error = OSError("keine Adresse")
+    found = socket.getaddrinfo(*address, type=socket.SOCK_STREAM)
+    for family, kind, proto, _, target in sorted(found, key=lambda a: a[0] != socket.AF_INET):
+        connection = socket.socket(family, kind, proto)
+        try:
+            connection.settimeout(5)
+            connection.connect(target)
+            connection.settimeout(timeout)
+            return connection
+        except OSError as err:
+            connection.close()
+            error = err
+    raise error
+
+
+class _Connection(http.client.HTTPSConnection):
+    def __init__(self, *args, **options):
+        super().__init__(*args, **options)
+        self._create_connection = _connect
+
+
+class _Handler(urllib.request.HTTPSHandler):
+    def https_open(self, request):
+        return self.do_open(_Connection, request)
+
+
+_web = urllib.request.build_opener(_Handler)
+
+
 def _download(url: str) -> bytes:
-    global _pause_until
-    if time.time() < _pause_until:
+    host = urllib.parse.urlsplit(url).netloc
+    if time.time() < _paused.get(host, 0):
         raise Later("Suche macht Pause")
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT}), timeout=30) as response:
+        with _web.open(urllib.request.Request(url, headers={"User-Agent": AGENT}), timeout=30) as response:
             data = response.read(MAX_BYTES + 1)
     except urllib.error.HTTPError as err:
         if err.code == 429:  # Ohne Anmeldung sind nur wenige Suchen am Tag frei
-            _pause_until = time.time() + 3 * 3600
+            wait = (err.headers or {}).get("Retry-After") or ""
+            _paused[host] = time.time() + (min(max(int(wait), 60), 3 * 3600) if wait.isdecimal() else 3 * 3600)
             raise Later("Suche für heute aufgebraucht") from err
         raise
     if len(data) > MAX_BYTES:
@@ -125,6 +162,15 @@ def _download(url: str) -> bytes:
 
 
 def _search(words: str) -> list[str]:
+    now = time.time()
+    for old in [w for w, (when, _) in _found.items() if now - when > FOUND_FOR]:
+        del _found[old]
+    if words not in _found:
+        _found[words] = (now, _ask_openverse(words))
+    return _found[words][1]
+
+
+def _ask_openverse(words: str) -> list[str]:
     query = urllib.parse.urlencode({
         "q": words, "license": "cc0,pdm", "aspect_ratio": "wide", "size": "large", "mature": "false", "page_size": 20})
     found = json.loads(_download(f"{SEARCH}?{query}"))["results"]
@@ -148,6 +194,19 @@ def _fit(data: bytes, size: tuple[int, int], height: float = 0.5) -> bytes:
 def _photo(photo_id: str, size: tuple[int, int], full: bool = False) -> bytes:
     """Lädt über Openverse, nicht von der fremden Seite."""
     return _fit(_download(f"{SEARCH}{photo_id}/thumb/" + ("?full_size=true&compressed=true" if full else "")), size)
+
+
+def _previews(ids: list[str]) -> list[tuple[str, bytes]]:
+    """Die ersten brauchbaren Treffer, klein. Nacheinander: gleichzeitig war beim Messen langsamer."""
+    good = []
+    for photo_id in ids:
+        try:
+            good.append((photo_id, _photo(photo_id, (512, 160))))
+        except (Unusable, urllib.error.HTTPError):
+            continue  # einzelne Bilder fehlen öfter mal
+        if len(good) == CANDIDATES:
+            break
+    return good
 
 
 def _film(name: str, event: dict) -> bytes | None:
@@ -179,6 +238,25 @@ def find(title: str, place: str, names=(), year: int | None = None) -> bytes | N
     if CRITICAL.search(f"{title} {place}"):
         return None
     event = {"titel": title, "ort": place}
+    private = {n.lower() for n in names}
+    searches = _postponed.get((title, place)) or _check(event, private, year)
+    if not isinstance(searches, list):
+        return searches
+    try:
+        photo = _find_photo(event, searches, private)
+    except Later:
+        # Beim nächsten Mal gleich suchen, statt das Modell alles noch einmal zu fragen
+        _postponed[title, place] = searches
+        raise
+    except Unusable:
+        _postponed.pop((title, place), None)  # der nächste Versuch soll neue Suchbegriffe bekommen
+        raise
+    _postponed.pop((title, place), None)
+    return photo
+
+
+def _check(event: dict, private: set[str], year: int | None) -> list | bytes | None:
+    """Suchbegriffe für ein Foto, bei einem Film gleich sein Bild, bei heiklen Themen None."""
     verdict = _ask(CHECK, event, CHECK_SCHEMA)
     searches = verdict.get("searches")
     activity = str(verdict.get("activity") or "").strip()[:200]
@@ -187,23 +265,19 @@ def find(title: str, place: str, names=(), year: int | None = None) -> bytes | N
     # Düstere Filmtitel machen das Modell unsicher. Dann zählt nur, was die Gruppe wirklich tut.
     if verdict.get("critical") is not False and _ask(RECHECK, {"aktivität": activity}, RECHECK_SCHEMA).get("critical") is not False:
         return None
-    private = {n.lower() for n in names}
     film = " ".join(w for w in re.findall(r"[\w'-]+", str(verdict.get("film") or "")) if w.lower() not in private)[:80]
     if film and (picture := _film(film, event | {"jahr": year})):
         return picture
+    return searches
+
+
+def _find_photo(event: dict, searches: list, private: set[str]) -> bytes:
     for words in searches[:2]:
         # Namen aus der Gruppe gehen nie nach außen, auch wenn das Modell nicht aufpasst
         words = " ".join(w for w in re.findall(r"[a-z]+", str(words).lower()) if w not in private)[:60]
         if not words or CRITICAL.search(words):
             continue
-        previews = []
-        for photo_id in _search(words):
-            try:
-                previews.append((photo_id, _photo(photo_id, (512, 160))))
-            except (Unusable, urllib.error.HTTPError):
-                continue  # einzelne Bilder fehlen öfter mal
-            if len(previews) == CANDIDATES:
-                break
+        previews = _previews(_search(words))
         if not previews:
             continue
         choice = _ask(CHOOSE, event | {"fotos": len(previews)}, CHOICE_SCHEMA, [p for _, p in previews]).get("choice")
