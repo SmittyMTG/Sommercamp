@@ -436,6 +436,8 @@ def test_aufgaben(page):
     row("Packliste").get_by_text("Übernehmen").click()
     page.wait_for_function("[...document.querySelectorAll('#taskList .group')][0].textContent.includes('Packliste')")
     row("Packliste").get_by_text("Abgeben").wait_for()
+    # Öffnen lässt sich nur, was man bearbeiten darf
+    assert not row("Packliste").locator(".task-open").count()
     page.click("#addTaskButton")
     page.wait_for_timeout(700)
     page.fill("#taskTitle", "Sonnencreme <b>")
@@ -470,7 +472,7 @@ def test_aufgaben(page):
     row("Geheim").locator("[aria-label=Privat]").wait_for()
     row("Geheim").get_by_text("Morgen, 09:00").wait_for()
     # Beim Bearbeiten steht alles wieder da, ohne Auswahl ist sie frei für alle
-    row("Geheim").locator(".poll-menu").click()
+    row("Geheim").locator(".task-meta").click(force=True)  # irgendwo in der Zeile
     page.wait_for_timeout(700)
     assert [option(k).inner_text() for k in ("Deadline", "Reminder", "People")] == ["Deadline", "Morgen, 09:00", "Wer: ich"]
     option("People").click()
@@ -506,7 +508,7 @@ def test_listen(page):
     folded = lambda name: card(name).locator(".fold-body").evaluate("(e) => e.inert && e.getBoundingClientRect().height < 1")
     assert not folded("Packen") and folded("Einkaufen")
     # In die geteilte Liste verschieben: Zur Auswahl stehen nur deren Leute
-    card("Packen").locator(".poll-menu").click()
+    card("Packen").locator(".task-open").click()
     page.wait_for_timeout(700)
     page.click("#modalBody [data-panel=Lists]")
     page.click("#taskLists >> text=Einkaufen")

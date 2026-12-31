@@ -1,10 +1,9 @@
 /* Aufgaben (siehe tasks.py): eigene zuerst, dann was andere haben oder noch frei ist.
    Listen klappen auf der Seite auf, darin sieht jede Person der Liste alles. Was einem darin
-   zugewiesen ist, steht zusätzlich oben. Der Kreis hakt ab. Fälliges steht auch im Kalender (events.js hört auf "taskschange"). */
+   zugewiesen ist, steht zusätzlich oben. Der Kreis hakt ab, Antippen öffnet. Fälliges steht auch im Kalender (events.js hört auf "taskschange"). */
 (() => {
   const box = document.getElementById("taskList");
   const CHECK = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.500l4 4 8-9"/></svg>`;
-  const DOTS = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.900"/><circle cx="12" cy="12" r="1.900"/><circle cx="19" cy="12" r="1.900"/></g></svg>`;
   const LOCK = `<svg class="ico" viewBox="0 0 24 24" aria-label="Privat"><rect x="5" y="10.500" width="14" height="10" rx="2.500"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/></svg>`;
   const CALENDAR = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="15" rx="3.500"/><path d="M4 10.500h16M8.500 3.500v4M15.500 3.500v4"/></svg>`;
   const BELL = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.500a2.200 2.200 0 0 0 4 0"/></svg>`;
@@ -39,11 +38,10 @@
       : `${t.due ? `<span class="${late ? "late" : ""}">${dayText(t.due)}</span>` : ""}${t.remind_at ? `<span class="task-bell">${BELL}${timeText(t.remind_at)}</span>` : ""}${t.list && !within ? `<span class="task-bell">${FOLDER}${escapeHtml(t.list)}</span>` : ""}${t.private ? LOCK : t.people.map((p) => nameTag(p.name)).join("")}`;
     el.innerHTML = `
       <button type="button" class="task-check" role="checkbox" aria-checked="${t.done}" aria-label="Erledigt"><span class="poll-check">${CHECK}</span></button>
-      <div class="task-text"><b></b>${meta ? `<div class="task-meta">${meta}</div>` : ""}<p class="error-text hidden" role="status"></p></div>
+      <div class="task-text"><b>${t.can_edit ? `<button type="button" class="task-open" aria-haspopup="dialog"></button>` : ""}</b>${meta ? `<div class="task-meta">${meta}</div>` : ""}<p class="error-text hidden" role="status"></p></div>
       ${!t.done && !t.private && !t.mine && !t.people.length && !(within?.people.length === 1) ? `<button type="button" class="secondary compact" data-mine="true">Übernehmen</button>` : ""}
-      ${!t.done && !t.private && t.mine && !t.can_edit ? `<button type="button" class="secondary compact" data-mine="false">Abgeben</button>` : ""}
-      ${t.can_edit ? `<button type="button" class="icon-button poll-menu" aria-label="Aufgabe bearbeiten">${DOTS}</button>` : ""}`;
-    el.querySelector("b").textContent = t.title;
+      ${!t.done && !t.private && t.mine && !t.can_edit ? `<button type="button" class="secondary compact" data-mine="false">Abgeben</button>` : ""}`;
+    (el.querySelector(".task-open") || el.querySelector("b")).textContent = t.title;
     const act = async (path) => {
       try {
         await api(path, "PUT");
@@ -59,7 +57,7 @@
       act(`/api/tasks/${t.id}/done?done=${!t.done}`).finally(() => { if (el.isConnected) el.classList.toggle("mine", t.done); });
     });
     el.querySelector("[data-mine]")?.addEventListener("click", (e) => act(`/api/tasks/${t.id}/mine?mine=${e.currentTarget.dataset.mine}`));
-    el.querySelector(".poll-menu")?.addEventListener("click", () => edit(t));
+    el.querySelector(".task-open")?.addEventListener("click", () => edit(t));
     return el;
   }
 

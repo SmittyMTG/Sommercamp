@@ -614,11 +614,16 @@ select{-webkit-appearance:none;appearance:none;padding-right:42px;background-ima
 @media (max-width:350px){.todo-row .group-row{padding-block:9px}}
 
 /* Aufgaben */
-.task{display:flex;align-items:center;gap:6px;padding:9px 0;min-height:60px}.task+.task{border-top:1px solid rgba(255,255,255,.12)}
+.task{position:relative;display:flex;align-items:center;gap:6px;padding:9px 0;min-height:60px}.task+.task{border-top:1px solid rgba(255,255,255,.12)}
 .task-check{flex:none;width:44px;height:44px;margin-left:-10px;padding:0;display:grid;place-items:center;background:none;border:0;color:inherit}
 .task-text{flex:1;min-width:0}.task-text>b{display:block;font-size:16px;font-weight:700;overflow-wrap:anywhere}
 .task-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px;font-size:13.5px;color:var(--muted)}.task-meta .ico{width:16px;height:16px}.task-meta .late{color:var(--red);font-weight:700}
-.task .compact{flex:none;padding:9px 13px;font-size:13.5px}.task .poll-menu{margin:0 -6px 0 0}
+.task .compact{flex:none;padding:9px 13px;font-size:13.5px}
+/* Der Titel ist der Knopf, seine Fläche reicht über die ganze Zeile. Kreis und Übernehmen liegen darüber. */
+.task-open{display:block;width:100%;padding:0;background:none;border:0;color:inherit;font:inherit;text-align:left;text-decoration:inherit;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent}
+.task-open::after{content:"";position:absolute;inset:0}.task :is(.task-check,.compact){position:relative;z-index:1}
+.task-text{transition:opacity .15s}.task:has(.task-open:active) .task-text{opacity:.55}
+.task-open:focus-visible{outline:none}.task-open:focus-visible::after{outline:2px solid var(--me-color,var(--yellow));outline-offset:-2px;border-radius:12px}
 .task.done .task-text>b{color:var(--muted);text-decoration:line-through}
 .task-bell{display:inline-flex;align-items:center;gap:3px}
 .task-options{display:flex;flex-wrap:wrap;gap:6px}.task-options button{display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:8px 11px;font-size:13.5px;font-weight:700;white-space:nowrap}.task-options .ico{width:16px;height:16px;flex:none}
