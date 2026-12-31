@@ -29,7 +29,7 @@ def web(monkeypatch, tmp_path):
 
     def ask(system, user, schema, images=()):
         state["asked"].append((user, len(images)))
-        return {photos.CHECK: state["check"], photos.CHOOSE: {"choice": state["choice"]},
+        return {photos.CHECK: state["check"], photos.CHOOSE: {"choice": state["choice"]}, photos.CHOOSE_GAG: {"choice": state["choice"]},
                 photos.PICK_FILM: {"choice": state["film"]}, photos.CROP: {"choice": state["crop"]}}[system]
 
     def download(url):
@@ -178,8 +178,8 @@ def test_quatsch_bekommt_einen_aufkleber_aufs_echte_foto(web, painter):
         assert (image.format, image.size) == ("JPEG", photos.SIZE)
         near = lambda at, color: all(abs(a - b) < 40 for a, b in zip(image.getpixel(at), color))
         middle = int(photos.SIZE[0] * 0.27)
-        assert near((middle, 160), (0, 0, 0)) and near((middle - 60, 160), (255, 165, 0))  # Schwarz im Aufkleber bleibt
-        assert near((900, 160), (0, 128, 128)) and near((10, 10), (0, 128, 128))  # daneben nur das Foto
+        assert near((middle, 160), (0, 0, 0)) and near((middle - 75, 160), (255, 165, 0))  # Schwarz im Aufkleber bleibt
+        assert image.getpixel((900, 160)) == image.getpixel((1000, 10))  # daneben nur das Foto
     assert "q=tesla+car&" in web["urls"][0] and painter["prompts"][0].startswith("big explosion")
 
 

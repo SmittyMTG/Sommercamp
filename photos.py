@@ -20,7 +20,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from PIL import Image, ImageChops, ImageDraw, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageOps
 
 # Leer = aus. Die Adresse steht nur auf dem Server (siehe docs/ENTWICKLUNG.md).
 URL = os.environ.get("OLLAMA_URL", "").rstrip("/")
@@ -39,7 +39,7 @@ CHECK = """Du bekommst Titel und Ort eines Termins einer Freundesgruppe als Date
 Entscheidend ist der Titel. Den Ort nimm nur dazu, wenn der Titel allein nicht klar ist.
 activity: was die Gruppe dort macht, in wenigen Worten. Steht als Ort ein Kino, ist der Titel ein Film: Sie sehen einen Film.
 film: der Name des Films, wenn sie einen bestimmten Film sehen oder der Titel nur aus einem Namen besteht, der ein Film sein kann. So wie er im Titel steht, ohne Wörter wie "Kino" oder "Filmabend". Bei Essen, Sport, Spielen, Partys und Ausflügen leer.
-searches: zwei englische Suchbegriffe für eine Fotodatenbank, je 1 bis 3 Wörter. Der erste genau, der zweite allgemeiner. Nur was man fotografieren kann: die Aktivität oder der Ort. Bei einem Film im Kino also "cinema popcorn" und "movie theater", nicht der Filmtitel. Keine Namen von Personen. Ein Baggersee ist ein Badesee ("lake"). Derbe oder düstere Titel sind Spaß unter Freunden: Nimm auch dort, was im Titel vorkommt.
+searches: zwei englische Suchbegriffe für eine Fotodatenbank, je 1 bis 3 Wörter. Der erste genau, der zweite allgemeiner. Nur was man fotografieren kann: die Aktivität oder der Ort. Bei einem Film im Kino also "cinema popcorn" und "movie theater", nicht der Filmtitel. Keine Namen von Personen. Ein Baggersee ist ein Badesee ("lake"). Ein Test, eine Prüfung oder Klausur, auch mit einem unbekannten Namen davor, ist etwas für Schule oder Beruf: "written exam" und "studying desk", film bleibt leer. Derbe oder düstere Titel sind Spaß unter Freunden: Nimm auch dort, was im Titel vorkommt.
 gag: nur wenn der Titel offensichtlich Quatsch ist, den niemand wirklich vorhat, und darin einem Ding etwas Absurdes passiert, wie "Auto sprengen" oder "Klavier aus dem Fenster werfen". Dann auf Englisch in wenigen Worten, was man als Comic-Aufkleber auf ein Foto des Dings kleben würde, ohne das Ding selbst: "big explosion". Die beiden Suchbegriffe sind dann nur das heile Ding, nie was damit passiert, mit Marke nur, wenn sie im Titel steht: bei "VW versenken" "volkswagen car" und "car", bei "Auto sprengen" "parked car" und "car". Bei allem, was echt sein kann, und immer bei Krankheit, Tod, Trauer oder wenn Menschen oder Tiere betroffen sind: leer."""
 CHECK_SCHEMA = {
     "type": "object",
@@ -55,6 +55,9 @@ Nimm das Foto, das am besten zum Termin passt, schön aussieht und bei dem das M
 choice: die Nummer, oder 0, wenn keins passt."""
 STICKER = "{}, funny cartoon comic clip art, one single die-cut sticker with a thick white border, centered, no text, isolated on a plain solid black background"
 PLACE = """Du bekommst nummerierte Fassungen derselben Collage: ein Foto, auf das ein Comic-Aufkleber geklebt ist. choice: die Nummer der Fassung, bei der der Aufkleber auf dem Ding klebt und man das Ding trotzdem noch am besten erkennt."""
+CHOOSE_GAG = """Du suchst das Foto für eine lustige Collage aus. Du bekommst als Daten ein Ding und nummerierte Fotos davon.
+Nimm das Foto, auf dem das ganze Ding groß und klar zu erkennen ist und das am hellsten, sonnigsten und buntesten ist. Nicht geeignet: Nebel, Nacht, graue oder düstere Stimmung, nur ein Teil vom Ding, Zubehör ohne das Ding.
+choice: die Nummer, oder 0, wenn das Ding auf keinem zu sehen ist."""
 CHOICE_SCHEMA = {"type": "object", "properties": {"choice": {"type": "integer"}}, "required": ["choice"]}
 
 
@@ -259,13 +262,21 @@ def _sticker(gag: str) -> Image.Image:
 
 def _collage(photo: bytes, sticker: Image.Image) -> bytes:
     """Klebt den Aufkleber schief aufs Foto. Wo, sucht das Modell aus drei Fassungen aus."""
-    tilted = ImageOps.contain(sticker.rotate(9, Image.Resampling.BICUBIC, expand=True), (SIZE[0] * 2 // 5, SIZE[1] * 4 // 5), Image.Resampling.LANCZOS)
+    def scaled(angle: int, height: float) -> Image.Image:
+        turned = sticker.rotate(angle, Image.Resampling.BICUBIC, expand=True)
+        return ImageOps.contain(turned, (SIZE[0] // 2, int(SIZE[1] * height)), Image.Resampling.LANCZOS)
+
+    # Ein großer und zwei kleine daneben, damit es nach Quatsch aussieht und nicht nach Unfall
+    stickers = [(scaled(-20, 0.42), -0.17, 0.27), (scaled(25, 0.36), 0.16, 0.76), (scaled(9, 0.95), 0, 0.5)]
+    with Image.open(io.BytesIO(photo)) as image:
+        bright = ImageEnhance.Color(ImageOps.autocontrast(image.convert("RGB"), cutoff=1, preserve_tone=True)).enhance(1.35)
     versions = []
     for place in (0.27, 0.5, 0.73):
-        with Image.open(io.BytesIO(photo)) as image:
-            image.paste(tilted, (int(SIZE[0] * place) - tilted.width // 2, (SIZE[1] - tilted.height) // 2), tilted)
-            out = io.BytesIO()
-            image.save(out, "JPEG", quality=84, optimize=True)
+        image = bright.copy()
+        for picture, x, y in stickers:
+            image.paste(picture, (int(SIZE[0] * (place + x)) - picture.width // 2, int(SIZE[1] * y) - picture.height // 2), picture)
+        out = io.BytesIO()
+        image.save(out, "JPEG", quality=84, optimize=True)
         versions.append(out.getvalue())
     choice = _ask(PLACE, {"fassungen": len(versions)}, CHOICE_SCHEMA, [_fit(v, (512, 160)) for v in versions]).get("choice")
     return versions[choice - 1 if choice in (1, 2, 3) else 2]
@@ -280,8 +291,7 @@ def find(title: str, place: str, names=(), year: int | None = None) -> bytes:
         return checked
     searches, sticker = checked
     try:
-        # Beim Quatsch zählt nur, dass das Ding selbst gut zu sehen ist
-        photo = _find_photo({"titel": str(searches[0]), "ort": ""} if sticker else event, searches, private)
+        photo = _find_photo({"ding": str(searches[0])}, searches, private, CHOOSE_GAG) if sticker else _find_photo(event, searches, private)
     except Later:
         # Beim nächsten Mal gleich suchen, statt das Modell alles noch einmal zu fragen
         _postponed[title, place] = checked
@@ -306,7 +316,7 @@ def _check(event: dict, private: set[str], year: int | None) -> tuple[list, Imag
     return searches, _sticker(gag) if gag else None
 
 
-def _find_photo(event: dict, searches: list, private: set[str]) -> bytes:
+def _find_photo(event: dict, searches: list, private: set[str], rules: str = CHOOSE) -> bytes:
     for words in searches[:2]:
         # Namen aus der Gruppe gehen nie nach außen, auch wenn das Modell nicht aufpasst
         words = " ".join(w for w in re.findall(r"[a-z]+", str(words).lower()) if w not in private)[:60]
@@ -315,7 +325,7 @@ def _find_photo(event: dict, searches: list, private: set[str]) -> bytes:
         previews = _previews(_search(words))
         if not previews:
             continue
-        choice = _ask(CHOOSE, event | {"fotos": len(previews)}, CHOICE_SCHEMA, [p for _, p in previews]).get("choice")
+        choice = _ask(rules, event | {"fotos": len(previews)}, CHOICE_SCHEMA, [p for _, p in previews]).get("choice")
         if isinstance(choice, int) and 1 <= choice <= len(previews):
             return _photo(previews[choice - 1][0], SIZE, full=True)
     raise Unusable("kein passendes Foto")
