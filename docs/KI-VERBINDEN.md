@@ -48,6 +48,18 @@ Automatisch prüft `tests/test_assistant.py` die Anmeldung mit den Adressen von 
 sowie alle Werkzeuge. Von Hand geprüft gegen die Vorschau: Codex 0.180.0 mit Anmeldung, Claude Code 2.1.358
 mit Schlüssel, die offizielle MCP-Bibliothek in beiden Fassungen.
 
+## Mit dem eigenen Kalender abgleichen
+
+Das ist der einzige Weg, die App selbst bindet keine Kalender an. Das KI-Tool braucht beide Verbindungen:
+Sommercamp und den eigenen Kalender. In Claude gibt es dafür den fertigen Connector „Google Calendar“, auch kostenlos
+und mit Schreibrecht (Stand 31.12.2026). Abgeglichen wird, wenn man darum bittet:
+
+- „Übertrag meine Termine aus Sommercamp in meinen Google-Kalender. Was schon drinsteht, nicht doppelt anlegen,
+  Verschobenes anpassen.“
+- „Schau in meinen Kalender, ob ich bei den offenen Sommercamp-Terminen Zeit habe, und schlag mir Zu- und Absagen vor.“
+
+Andersherum aufpassen: Was in Sommercamp steht, sieht die ganze Gruppe. Private Termine gehören dort nicht hinein.
+
 ## Werkzeuge
 
 | Bereich | Werkzeuge |

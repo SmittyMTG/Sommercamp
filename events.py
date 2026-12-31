@@ -19,7 +19,7 @@ from database import Base, User, get_db
 
 BERLIN = ZoneInfo("Europe/Berlin")
 DAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
-# Wird nach jeder Änderung mit der Termin-ID aufgerufen (siehe gcal.py)
+# Wird nach jeder Änderung mit der Termin-ID aufgerufen
 listeners = [pictures.wake]
 
 

@@ -52,7 +52,8 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
   allen Beteiligten.
 - **Schulden:** `_compute_settlements` verrechnet Ketten. Schuldet Tom Mara und Mara Lena gleich viel,
   zahlt Tom direkt an Lena.
-- **Haken für Kalender:** Funktionen in `events.listeners` bekommen nach jeder Änderung die ID des Termins.
+- **Haken für Termine:** Funktionen in `events.listeners` bekommen nach jeder Änderung die ID des Termins, bisher nur
+  die Bildersuche. Fremde Kalender bindet die App nicht an, das übernehmen KI-Tools.
 - **`APP_URL`:** Umgebungsvariable mit der eigenen Adresse, gebraucht für Push und OAuth.
 
 ## Oberfläche
