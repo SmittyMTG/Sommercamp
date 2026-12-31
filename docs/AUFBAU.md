@@ -31,7 +31,8 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
   kommenden Termine ohne Bild. Der Titel entscheidet, der Ort hilft nur, wenn er unklar ist. Bei einem Film sucht
   `photos.py` ihn bei Cinemeta und nimmt sein Querformat-Bild, das Modell wählt Film und Ausschnitt. Sonst sucht es
   gemeinfreie Fotos bei Openverse. Ohne Anmeldung sind dort zehn Suchen am Tag frei, der Rest wird
-  nachgeholt, gemeinsame Termine zuerst. Treffer merkt sich die App einen Tag, Filme warten nicht auf die Fotosuche. Ist ein Termin um, wird sein Bild gelöscht. Heikle Themen, Fehler und
+  nachgeholt, gemeinsame Termine zuerst. Treffer merkt sich die App einen Tag, Filme warten nicht auf die Fotosuche. Ist ein Termin um, wird sein Bild gelöscht. Heikle Themen
+  bekommen auch ein Bild, so ist es gewollt, nur Anstößiges sortieren Suche und Modell aus. Fehler und
   Ausfälle ergeben gar kein Bild. Das Bild steht schon in der ausgelieferten Seite
   (`events.next_event`), damit beim Laden nichts umspringt. Ohne `OLLAMA_URL` ist alles aus.
 - **Aufgaben:** Gemeinsame sehen alle, jeder darf sie übernehmen und abhaken, ändern nur wer sie angelegt hat und

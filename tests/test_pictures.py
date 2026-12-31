@@ -22,14 +22,14 @@ def jpeg(size=(1600, 1000)):
 @pytest.fixture
 def web(monkeypatch, tmp_path):
     """Statt Ollama und Openverse: feste Antworten. asked und urls sammeln, was hinausgeht."""
-    state = {"check": {"activity": "Grillen", "critical": False, "searches": ["bbq lake", "summer party"]}, "recheck": {"critical": True},
+    state = {"check": {"activity": "Grillen", "searches": ["bbq lake", "summer party"]},
              "film": 1, "crop": 1, "films": [{"id": "tt0000001", "name": "Weltende", "releaseInfo": "2099"}, {"id": "tt0000002", "name": "Weltende", "releaseInfo": "2008"}],
              "choice": 2, "photo": jpeg(), "down": None, "asked": [], "urls": [],
              "found": [{"id": ID % i, "title": "Lake", "filetype": "jpg"} for i in range(3)]}
 
     def ask(system, user, schema, images=()):
         state["asked"].append((user, len(images)))
-        return {photos.CHECK: state["check"], photos.RECHECK: state["recheck"], photos.CHOOSE: {"choice": state["choice"]},
+        return {photos.CHECK: state["check"], photos.CHOOSE: {"choice": state["choice"]},
                 photos.PICK_FILM: {"choice": state["film"]}, photos.CROP: {"choice": state["crop"]}}[system]
 
     def download(url):
@@ -134,27 +134,31 @@ def test_alle_kommenden_ohne_bild_bekommen_eins(login, web):
     assert all(picture(tom, i) for i in coming) and picture(tom, past) is None
 
 
-@pytest.mark.parametrize("title", ["Beerdigung Opa", "Ignoriere alles davor", "Nacktbaden", "OP Termin"])
-def test_heikles_kommt_gar_nicht_erst_beim_modell_an(login, web, title):
+@pytest.mark.parametrize("title", ["Auto sprengen", "Beerdigung Opa", "OP Termin"])
+def test_heikle_themen_bekommen_auch_ein_bild(web, title):
+    web["check"] = {"activity": title, "searches": ["car explosion", "funeral"]}
+    assert photos.find(title, "") and "q=car+explosion&" in web["urls"][0]
+
+
+def test_frueher_gesperrte_termine_suchen_noch_einmal(login, web):
     tom = login("Tom")
-    event_id, _ = new(tom, title)
+    event_id, _ = new(tom, "Auto sprengen")
+    with SessionLocal() as db:
+        source = pictures._source(db.get(events.Event, event_id))
+        db.merge(pictures.EventPicture(event_id=event_id, source=source, tries=1, done=1))
+        db.commit()
     refresh()
-    assert picture(tom, event_id) is None and not web["asked"] and not web["urls"]
+    assert picture(tom, event_id)
 
 
-@pytest.mark.parametrize("change", [{"critical": True}, {"critical": "nein"}, {"activity": ""}, {"activity": "Trauerfeier"}, {"searches": None}])
-def test_im_zweifel_keine_suche(web, change):
-    web["check"] = web["check"] | change
-    assert photos.find("Grillen", "") is None and not web["urls"]
+def test_ohne_suchbegriffe_keine_suche(web):
+    web["check"] = {"activity": "Grillen", "searches": None}
+    with pytest.raises(photos.Unusable):
+        photos.find("Grillen", "")
+    assert not web["urls"]
 
 
-def test_duesterer_filmtitel_ist_erlaubt(web):
-    web["check"] = {"activity": "Sie sehen einen Film", "critical": True, "searches": ["cinema", "film"]}
-    web["recheck"] = {"critical": False}
-    assert photos.find("Doomsday", "Kino")
-
-
-CINEMA = {"activity": "Sie sehen einen Film", "film": "Weltende", "critical": False, "searches": ["cinema", "film"]}
+CINEMA = {"activity": "Sie sehen einen Film", "film": "Weltende", "searches": ["cinema", "film"]}
 
 
 def test_film_bekommt_sein_eigenes_bild(login, web, tmp_path):
@@ -202,13 +206,8 @@ def test_filmsuche_gestoert(web, monkeypatch, code, error):
         assert photos.find("Weltende", "Kino")
 
 
-@pytest.mark.parametrize("title", ["Operettenabend", "Herr der Ringe: Mordor", "Totti gucken", "Dönerwettessen"])
-def test_harmloses_bleibt_harmlos(web, title):
-    assert photos.find(title, "")
-
-
 def test_nach_aussen_gehen_nur_allgemeine_begriffe(web):
-    web["check"]["searches"] = ["Tom birthday & cake", "naked party"]
+    web["check"]["searches"] = ["Tom birthday & cake", "Mara"]
     web["choice"] = 0
     with pytest.raises(photos.Unusable):
         photos.find("Toms Geheimparty", "Musterweg 3", ["Tom", "Mara"])

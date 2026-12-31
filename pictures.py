@@ -1,5 +1,4 @@
-"""Bilder zu kommenden Terminen. Entstehen im Hintergrund, bis dahin (und bei heiklen
-Themen für immer) zeigt die App keins."""
+"""Bilder zu kommenden Terminen. Entstehen im Hintergrund, bis dahin zeigt die App keins."""
 import logging
 import secrets
 import threading
@@ -68,7 +67,8 @@ def refresh(db: Session) -> None:
             continue
         source = _source(event)
         picture = db.get(EventPicture, event_id)
-        if picture and picture.source == source and picture.done:
+        # Fertig ohne Bild zählt erst nach allen Versuchen: Früher gab es bei heiklen Themen gleich keins
+        if picture and picture.source == source and picture.done and (picture.file or picture.tries >= MAX_TRIES):
             continue
         title, place, year = event.title, event.place, event.start.year
         tries = picture.tries if picture and picture.source == source else 0
