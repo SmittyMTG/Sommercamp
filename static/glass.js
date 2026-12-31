@@ -87,7 +87,6 @@
     let at = null;
     let ready = false;
     let width = 0, height = 0, dpr = 1;
-    let turn = 0;
     let colors = "";
 
     function setup() {
@@ -120,8 +119,8 @@
     row.append(canvas);
 
     // Beschriftung und Symbole als Deckkraft-Bild, deckungsgleich mit den echten Tabs.
-    async function paint() {
-      const mine = ++turn;
+    function paint() {
+      if (gl.isContextLost()) return;
       const box = row.getBoundingClientRect();
       const scale = box.width / row.offsetWidth;
       if (!scale) return;
@@ -134,7 +133,6 @@
       const ctx = sheet.getContext("2d");
       ctx.scale(sheet.width / w, sheet.height / h);
       ctx.fillStyle = "#fff";
-      const icons = [];
       for (const tab of tabs) {
         const walk = document.createTreeWalker(tab, NodeFilter.SHOW_TEXT);
         while (walk.nextNode()) {
@@ -152,16 +150,19 @@
         for (const svg of tab.querySelectorAll("svg")) {
           const b = local(svg.getBoundingClientRect());
           const css = getComputedStyle(svg);
-          const copy = svg.cloneNode(true);
-          const set = { xmlns: "http://www.w3.org/2000/svg", width: b.w * ratio, height: b.h * ratio, color: "#fff", fill: "none", stroke: "#fff", "stroke-width": css.strokeWidth, "stroke-linecap": "round", "stroke-linejoin": "round" };
-          Object.entries(set).forEach(([k, v]) => copy.setAttribute(k, v));
-          const img = new Image();
-          img.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`;
-          icons.push(img.decode().then(() => ctx.drawImage(img, b.x, b.y, b.w, b.h)));
+          // Direkt zeichnen statt als Bild laden: Safari meldet SVG-Bilder manchmal als
+          // fertig, malt sie aber leer. Andere Formen als path bleiben bei der DOM-Lupe.
+          if (svg.querySelector(":not(path)")) { ready = false; return; }
+          ctx.save();
+          ctx.translate(b.x, b.y);
+          ctx.scale(b.w / svg.viewBox.baseVal.width, b.h / svg.viewBox.baseVal.height);
+          ctx.strokeStyle = "#fff";
+          ctx.lineWidth = parseFloat(css.strokeWidth);
+          ctx.lineCap = ctx.lineJoin = "round";
+          for (const path of svg.children) ctx.stroke(new Path2D(path.getAttribute("d")));
+          ctx.restore();
         }
       }
-      try { await Promise.all(icons); } catch { return; }
-      if (mine !== turn || gl.isContextLost()) return;
       width = w; height = h; dpr = sheet.width / w;
       canvas.width = sheet.width;
       canvas.height = sheet.height;
@@ -178,8 +179,11 @@
       paint,
       // Zeichnet die Linse und meldet, ob das geklappt hat.
       draw({ x, w, g, speed }) {
-        row.classList.toggle("live", ready);
-        if (!ready) return;
+        // In Ruhe immer die echten Icons: Das WebGL-Bild kann iOS jederzeit wegwerfen,
+        // dann wäre die Leiste leer, bis sich die Linse wieder bewegt.
+        const live = ready && g > 0;
+        row.classList.toggle("live", live);
+        if (!live) return;
         const now = getComputedStyle(row.querySelector(".lens-copy")).color;
         if (now !== colors) { gl.uniform3fv(at.accent, rgb(now)); colors = now; }
         gl.uniform3fv(at.base, [0.969, 0.969, 0.973]);
@@ -260,6 +264,7 @@
       const speed = Math.min(1, Math.abs(s.vx) / 1100) * g;
       const w = s.w + (16 + 16 * speed) * g;
       lens.style.setProperty("--g", g.toFixed(3));
+      lens.classList.toggle("up", g > 0);
       lens.style.width = `${w}px`;
       lens.style.transform = `translateX(${s.x - w / 2}px) scaleY(${1 + 0.17 * g})`;
       // Kopie deckungsgleich über die echten Tabs legen und um die Linsenmitte vergrößern.

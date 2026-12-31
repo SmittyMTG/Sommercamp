@@ -301,6 +301,24 @@ def test_linse_mit_der_maus_ziehen(page, motion):
     page.wait_for_function("Number(document.querySelector('#mainNav .lens').style.getPropertyValue('--g')) > .5")
 
 
+def test_icons_der_leiste_verschwinden_nie(page):
+    """In Ruhe stehen die echten Icons da, in Bewegung sind alle im WebGL-Bild."""
+    hidden = lambda: page.evaluate("""() => [...document.querySelectorAll('#mainNav .filter .ico')]
+        .filter((i) => getComputedStyle(i).stroke === 'rgba(0, 0, 0, 0)').length""")
+    rest = lambda: page.wait_for_function("Number(document.querySelector('#mainNav .lens').style.getPropertyValue('--g')) === 0")
+    rest()
+    assert page.locator("#mainNav .filter .ico").count() == 5 and hidden() == 0
+    assert not page.locator("#mainNav .filter .ico :not(path)").count()
+    page.evaluate("""() => { window.wasLive = false; const n = document.querySelector('#mainNav');
+        new MutationObserver(() => { wasLive ||= n.classList.contains('live'); }).observe(n, { attributes: true }); }""")
+    for screen in ("costs", "polls", "home"):
+        page.click(f"#mainNav [data-screen={screen}]")
+        page.wait_for_selector(f"#screen-{screen}.active")
+        rest()
+        assert hidden() == 0
+    assert page.evaluate("wasLive || !document.createElement('canvas').getContext('webgl')")
+
+
 def test_linse_ruht_am_handy_bei_reduzierter_bewegung(browser, page):
     context = browser.new_context(viewport={"width": 393, "height": 852}, is_mobile=True, has_touch=True,
                                   reduced_motion="reduce", storage_state=page.context.storage_state())

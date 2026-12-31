@@ -19,6 +19,7 @@ Dunkles, flüssiges Glas wie bei Apple. Ruhig und erwachsen, nicht verspielt.
 - „Mehr“ sitzt oben neben dem Profilbild, unten sind höchstens fünf Punkte: Mehr passen am Handy nicht nebeneinander.
 - Die untere Leiste bleibt beim Scrollen gleich groß, die Linse darin lässt sich ziehen.
   Beim Drücken rutscht sie sofort zum gedrückten Punkt, die Ansicht wechselt beim Loslassen.
+  In Ruhe zeigt sie immer die echten Icons, das WebGL-Bild nur in Bewegung. Icons darin nur aus `path`.
 - Fotos zeigen, wo es welche gibt. Kein Kreis mit Anfangsbuchstaben auf Namenskarten.
 - Terminbilder: breit auf Home und auf den Karten im Kalender, klein (`.event-thumb`) in Zeilen. Ohne Bild bleibt nichts frei.
 - Bewegungen kurz und federnd. „Bewegung reduzieren“ im System wird beachtet. Ausnahme: die Linse

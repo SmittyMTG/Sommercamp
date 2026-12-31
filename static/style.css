@@ -303,7 +303,7 @@ dialog{border:none;padding:0;background:transparent;overflow:visible;width:min(6
 .filter-row.has-lens .filter{background:none;border:none;color:var(--text);padding:10px 18px;-webkit-tap-highlight-color:transparent}
 .lens{--g:0;position:absolute;left:0;top:4px;bottom:4px;border-radius:999px;overflow:hidden;pointer-events:none;will-change:transform,width;
   background:rgba(255,255,255,.13);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,calc(.05 + var(--g)*.2)),inset 0 2px 3px -1px rgba(255,255,255,calc(var(--g)*.5)),inset 0 -2px 3px -1px rgba(255,255,255,calc(var(--g)*.35)),0 4px 14px rgba(0,0,0,calc(var(--g)*.5))}
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,calc(.09 + var(--g)*.16)),inset 0 2px 2px -1px rgba(255,255,255,calc(.3 + var(--g)*.2)),inset 0 -2px 2px -1px rgba(255,255,255,calc(.3 + var(--g)*.05)),0 4px 14px rgba(0,0,0,calc(var(--g)*.5))}
 .lens-copy{position:absolute;left:0;top:0;display:flex;height:100%;align-items:center;transform-origin:0 50%;color:var(--me-color,var(--yellow));white-space:nowrap}
 .lens-copy span{flex:none;text-align:center;font-weight:900}
 /* Dauerhafter Bruch an den Glasrändern (siehe edges.js): die Zeichenflächen liegen
@@ -319,6 +319,9 @@ html:not(.edges) :is(.edge-page,.edge-bar){display:none}
 .lens-gl{position:absolute;left:-16px;top:-16px;pointer-events:none;visibility:hidden}
 .has-lens.live .lens-gl{visibility:visible}.has-lens.live .lens{visibility:hidden}
 .filter-row.has-lens.live .filter{color:transparent}
+/* In Ruhe zeigt der echte Tab sich selbst, die Kopie läge sonst doppelt darüber */
+.filter-row.has-lens:not(.live) .filter.active{color:var(--me-color,var(--yellow))}
+.lens:not(.up) .lens-copy{visibility:hidden}
 
 /* Lichtsaum als eigener Ring über der Karte. Ohne Masken-Unterstützung bleibt
    einfach der normale Rand. */
