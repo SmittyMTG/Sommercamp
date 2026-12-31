@@ -24,7 +24,7 @@ const todos = (() => {
     list.replaceChildren(...items.map((item) => {
       const row = document.createElement("div");
       row.className = "todo-row";
-      row.innerHTML = `<button type="button" class="group-row clickable" data-todo="${item.group}">${svg(ICONS[item.group])}<span><b></b><small></small></span>${item.later ? "" : svg(`<path d="M9 5l7 7-7 7"/>`)}</button>
+      row.innerHTML = `<button type="button" class="group-row clickable" data-todo="${item.group}">${item.picture ? `<img class="event-thumb" src="${escapeHtml(item.picture)}" alt="">` : svg(ICONS[item.group])}<span><b></b><small></small></span>${item.later ? "" : svg(`<path d="M9 5l7 7-7 7"/>`)}</button>
         ${item.later ? `<button type="button" class="icon-button" aria-label="Später">${svg(`<path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/>`)}</button>` : ""}`;
       row.querySelector("b").textContent = item.title;
       row.querySelector("small").textContent = item.text;
@@ -39,7 +39,7 @@ const todos = (() => {
 
   return {
     set(group, items) {
-      const signature = (l) => JSON.stringify((l || []).map((i) => [i.title, i.text]));
+      const signature = (l) => JSON.stringify((l || []).map((i) => [i.title, i.text, i.picture]));
       const same = signature(groups[group]) === signature(items);
       groups[group] = items;
       if (!same) render();

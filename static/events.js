@@ -8,11 +8,21 @@
   const heading = document.getElementById("eventHeading");
   const home = document.getElementById("homeEvent");
   const homeImage = document.querySelector(".home-event-img");
-  let broken = null;
-  const hideBroken = () => { broken = homeImage.getAttribute("src"); homeImage.classList.add("hidden"); };
+  const broken = new Set();
+  const hideBroken = () => { broken.add(homeImage.getAttribute("src")); homeImage.classList.add("hidden"); };
   homeImage.addEventListener("error", hideBroken);
   // Das Bild steht schon in der Seite und kann vor diesem Skript gescheitert sein
   if (homeImage.getAttribute("src") && homeImage.complete && !homeImage.naturalWidth) hideBroken();
+  // Bild aus dem Internet (siehe photos.py), sonst keins
+  const pictureOf = (e) => (e?.picture && !broken.has(e.picture) ? e.picture : null);
+  const pictureHtml = (e, cls) => (pictureOf(e) ? `<img class="${cls}" src="${escapeHtml(e.picture)}" alt="">` : "");
+  // Fehlt die Datei, verschwindet das Bild überall. "error" steigt nicht auf, daher in der Capture-Phase.
+  document.addEventListener("error", (ev) => {
+    if (!ev.target.matches?.(".event-img,.event-thumb")) return;
+    broken.add(ev.target.getAttribute("src"));
+    ev.target.remove();
+    renderTodos();
+  }, true);
   const ICON = {
     clock: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/></svg>`,
     pin: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c4.500-4.600 7-8 7-11.300A7 7 0 0 0 5 9.700C5 13 7.500 16.400 12 21z"/><circle cx="12" cy="9.700" r="2.500"/></svg>`,
@@ -74,6 +84,7 @@
     const el = document.createElement("article");
     el.className = "card event";
     el.innerHTML = `
+      ${pictureHtml(e, "event-img")}
       <div class="event-date"><b>${day(e.start).getDate()}</b><span>${text(e.start, { month: "short" }).replace(".", "")}</span></div>
       <div class="event-body">
         <h3></h3>
@@ -82,8 +93,8 @@
         ${alone(e) ? `<p>${LOCK}<span>Privat</span></p>` : `<button type="button" class="event-people" aria-label="Wer ist dabei?">${e.people.map(face).join("")}</button>
         <div class="event-answer"><button type="button" class="secondary compact${e.mine === "yes" ? " on" : ""}" data-answer="yes">Dabei</button><button type="button" class="secondary compact${e.mine === "no" ? " on no" : ""}" data-answer="no">Nicht dabei</button></div>`}
         <p class="error-text hidden" role="status"></p>
-      </div>
-      ${e.can_edit ? `<button type="button" class="icon-button poll-menu" aria-label="Termin bearbeiten">${ICON.dots}</button>` : ""}`;
+        ${e.can_edit ? `<button type="button" class="icon-button poll-menu" aria-label="Termin bearbeiten">${ICON.dots}</button>` : ""}
+      </div>`;
     el.querySelector("h3").textContent = e.title;
     const link = el.querySelector("a");
     if (link) link.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.place)}`;
@@ -125,9 +136,9 @@
     const mine = upcoming().filter((e) => e.mine && e.mine !== "no");
     home.classList.toggle("hidden", !mine.length);
     document.getElementById("homeCamp").classList.toggle("hidden", mine.length > 0);
-    // Bild aus dem Internet (siehe photos.py), sonst keins. Beim Laden steht es schon in der Seite.
-    const image = mine[0]?.picture;
-    homeImage.classList.toggle("hidden", !image || image === broken);
+    // Beim Laden steht das große Bild schon in der Seite
+    const image = pictureOf(mine[0]);
+    homeImage.classList.toggle("hidden", !image);
     if (image && homeImage.getAttribute("src") !== image) homeImage.src = image;
     if (!mine.length) return;
     const [next, ...more] = mine;
@@ -135,13 +146,13 @@
       <h3 class="home-event-name"></h3>
       <p class="home-event-date">${ICON.clock}${when(next, { weekday: "short", day: "numeric", month: "short" })}</p>
       ${next.place ? `<p class="home-event-date">${ICON.pin}${escapeHtml(next.place)}</p>` : ""}
-      ${more.slice(0, 2).map((e) => `<div class="home-row"><span>${text(e.start, { day: "numeric", month: "short" })}</span><b class="home-event-more">${escapeHtml(e.title)}</b></div>`).join("")}`;
+      ${more.slice(0, 2).map((e) => `<div class="home-row">${pictureHtml(e, "event-thumb")}<span>${text(e.start, { day: "numeric", month: "short" })}</span><b class="home-event-more">${escapeHtml(e.title)}</b></div>`).join("")}`;
     home.querySelector("h3").textContent = next.title;
   }
 
   function renderTodos() {
     todos.set("events", upcoming().filter((e) => e.mine === "open").map((e) => ({
-      title: e.title, text: `${text(e.start, { weekday: "short", day: "numeric", month: "short" })}${e.all_day ? "" : `, ${e.start.slice(11)} Uhr`} · Bist du dabei?`,
+      title: e.title, picture: pictureOf(e), text: `${text(e.start, { weekday: "short", day: "numeric", month: "short" })}${e.all_day ? "" : `, ${e.start.slice(11)} Uhr`} · Bist du dabei?`,
       open: () => {
         picked = e.start.slice(0, 10);
         month = new Date(day(picked).getFullYear(), day(picked).getMonth(), 1);

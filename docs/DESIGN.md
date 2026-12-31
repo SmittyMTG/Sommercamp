@@ -20,6 +20,7 @@ Dunkles, flüssiges Glas wie bei Apple. Ruhig und erwachsen, nicht verspielt.
 - Die untere Leiste bleibt beim Scrollen gleich groß, die Linse darin lässt sich ziehen.
   Beim Drücken rutscht sie sofort zum gedrückten Punkt, die Ansicht wechselt beim Loslassen.
 - Fotos zeigen, wo es welche gibt. Kein Kreis mit Anfangsbuchstaben auf Namenskarten.
+- Terminbilder: breit auf Home und auf den Karten im Kalender, klein (`.event-thumb`) in Zeilen. Ohne Bild bleibt nichts frei.
 - Bewegungen kurz und federnd. „Bewegung reduzieren“ im System wird beachtet. Ausnahme: die Linse
   am PC, denn viele PCs melden das nur wegen abgeschalteter Animationen.
 - Beim Laden liegt der Hintergrund als Vorhang (`#curtain`) über allem, bis alles da ist, höchstens 2,5 Sekunden.

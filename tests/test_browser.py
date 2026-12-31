@@ -362,6 +362,30 @@ def test_terminbild_auf_home(page):
     hidden()
 
 
+def test_terminbild_in_allen_listen(page):
+    """Karten im Kalender, weitere Termine auf Home und Zu erledigen. Fehlt die Datei, bleibt nichts Kaputtes stehen."""
+    picture = {"path": "/static/bg.svg"}
+
+    def events(route):
+        response = route.fetch()
+        found = [e | {"picture": picture["path"]} for e in response.json()]
+        # Ein Termin zugesagt, einer offen: So stehen beide auch auf Home
+        route.fulfill(response=response, json=[e | {"mine": "yes" if i else "open"} for i, e in enumerate(found)])
+
+    page.route("**/api/events", events)
+    page.reload()
+    page.wait_for_selector("#homeEvent .home-row .event-thumb")
+    page.wait_for_selector("#homeTodoList .event-thumb")
+    page.click("#mainNav [data-screen=calendar]")
+    page.wait_for_function("(() => { const all = [...document.querySelectorAll('#eventList .event')]; return all.length > 1 && all.every((c) => c.querySelector('.event-img')?.naturalWidth > 0); })()")
+    page.set_viewport_size({"width": 320, "height": 640})
+    assert not page.evaluate("(() => { const s = document.querySelector('.app-shell'); return s.scrollWidth > s.clientWidth })()")
+    picture["path"] = "/static/uploads/events/fehlt.svg"
+    page.reload()  # der Kalender bleibt dabei offen
+    page.wait_for_selector("#homeTodoList [data-todo=events] > .ico:first-child", state="attached")
+    page.wait_for_function("!document.querySelector('.event-img, .event-thumb') && document.querySelectorAll('#eventList .event').length > 1")
+
+
 @pytest.mark.parametrize("touch", [False, True])
 def test_linse_rutscht_schon_beim_druecken(browser, page, touch):
     context = browser.new_context(viewport={"width": 393, "height": 852}, is_mobile=touch, has_touch=touch, storage_state=page.context.storage_state())
