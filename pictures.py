@@ -6,7 +6,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from sqlalchemy import Column, ForeignKey, Integer, String
+from sqlalchemy import Column, ForeignKey, Integer, String, func
 from sqlalchemy.orm import Session
 
 import photos
@@ -48,18 +48,19 @@ def _remove(picture: EventPicture) -> None:
 
 
 def refresh(db: Session) -> None:
-    from events import Event, now_berlin  # erst hier: events.py braucht dieses Modul beim Laden
+    from events import Event, EventPerson, is_over  # erst hier: events.py braucht dieses Modul beim Laden
 
-    known = {e.id for e in db.query(Event.id)}
+    invited = {i for (i,) in db.query(EventPerson.event_id).group_by(EventPerson.event_id).having(func.count() > 1)}
+    # Gemeinsame zuerst: Am Tag gibt es nur wenige freie Suchen, viele private sollen sie nicht aufbrauchen
+    upcoming = [e.id for e in sorted((e for e in db.query(Event) if not is_over(e)), key=lambda e: (not e.shared and e.id not in invited, e.start, e.id))]
     for picture in db.query(EventPicture).all():
-        if picture.event_id not in known:
+        # Gelöschte und vergangene. Wird ein vergangener neu angesetzt, sucht er sich wieder eins.
+        if picture.event_id not in upcoming:
             _remove(picture)
             db.delete(picture)
     db.commit()
 
     names = [n for (n,) in db.query(User.username)]
-    today = now_berlin().replace(hour=0, minute=0, second=0, microsecond=0)
-    upcoming = [e.id for e in db.query(Event.id).filter(Event.end >= today).order_by(Event.start, Event.id)]
     for event_id in upcoming:
         event = db.get(Event, event_id)
         if not event:

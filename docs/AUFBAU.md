@@ -31,7 +31,7 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
   kommenden Termine ohne Bild. Der Titel entscheidet, der Ort hilft nur, wenn er unklar ist. Bei einem Film sucht
   `photos.py` ihn bei Cinemeta und nimmt sein Querformat-Bild, das Modell wählt Film und Ausschnitt. Sonst sucht es
   gemeinfreie Fotos bei Openverse. Ohne Anmeldung sind dort zehn Suchen am Tag frei, der Rest wird
-  nachgeholt. Heikle Themen, Fehler und Ausfälle ergeben gar kein Bild. Das Bild steht schon in der ausgelieferten Seite
+  nachgeholt, gemeinsame Termine zuerst. Ist ein Termin um, wird sein Bild gelöscht. Heikle Themen, Fehler und Ausfälle ergeben gar kein Bild. Das Bild steht schon in der ausgelieferten Seite
   (`events.next_event`), damit beim Laden nichts umspringt. Ohne `OLLAMA_URL` ist alles aus.
 - **Aufgaben:** Gemeinsame sehen alle, jeder darf sie übernehmen und abhaken, ändern nur wer sie angelegt hat und
   Admins. Private sieht nur, wer sie angelegt hat, auch Admins nicht. Fälliges steht auch im Kalender.
@@ -52,6 +52,8 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
   allen Beteiligten.
 - **Schulden:** `_compute_settlements` verrechnet Ketten. Schuldet Tom Mara und Mara Lena gleich viel,
   zahlt Tom direkt an Lena.
+- **Sichtbarkeit von Terminen:** Privat, bis man Leute antippt oder „Für alle sichtbar“ einschaltet. Alle anderen
+  bekommen von `events.busy` nur Name und Zeit, und nur von denen, die zugesagt haben. Auch Admins sehen nicht mehr.
 - **Haken für Termine:** Funktionen in `events.listeners` bekommen nach jeder Änderung die ID des Termins, bisher nur
   die Bildersuche. Fremde Kalender bindet die App nicht an, das übernehmen KI-Tools.
 - **`APP_URL`:** Umgebungsvariable mit der eigenen Adresse, gebraucht für Push und OAuth.
@@ -64,7 +66,7 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
 | Datei | Aufgabe |
 |---|---|
 | `static/app.js` | Grundgerüst: `api()`, Ansichten, Ausgaben, Profil, Nutzer, Dialoge |
-| `static/events.js` | Kalender und Termin auf Home |
+| `static/events.js` | Kalender, belegte Zeiten und Termin auf Home |
 | `static/polls.js` | Umfragen |
 | `static/notify.js`, `static/sw.js` | Schalter für Meldungen, Service Worker |
 | `static/assistant.js` | Seite „KI verbinden“ |

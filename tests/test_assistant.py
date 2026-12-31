@@ -173,7 +173,7 @@ def test_beide_fassungen(tool):
     assert "2026-07-28" in tool.rpc("server/discover", meta, head("server/discover")).json()["result"]["supportedVersions"]
     tools = tool.rpc("tools/list", meta, head("tools/list")).json()["result"]["tools"]
     # Ohne readOnlyHint behandelt ChatGPT auch Lesen als Änderung
-    assert {t["name"] for t in tools if t["annotations"]["readOnlyHint"]} == {"get_overview", "list_events", "list_tasks", "list_polls", "list_expenses", "get_history"}
+    assert {t["name"] for t in tools if t["annotations"]["readOnlyHint"]} == {"get_overview", "list_events", "list_busy", "list_tasks", "list_polls", "list_expenses", "get_history"}
     assert tool.rpc("tools/list", meta, head("tools/call")).json()["error"]["code"] == -32020
     assert tool.rpc("foo", meta, head("foo")).status_code == 404
 
@@ -192,6 +192,24 @@ def test_termin(tool, sent):
     [found] = tool.call("list_events", **{"from": "2027-02-01"})
     assert (found["start"], found["end"]) == ("2027-02-06T21:00", "2027-02-06T23:00")
     assert tool.call("delete_event", id=event["id"]) == {"geloescht": True}
+
+
+def test_privater_termin(tool, login, sent):
+    """Ohne people privat: Die anderen erfahren über ihr KI-Tool nur, dass die Zeit belegt ist."""
+    event = tool.call("create_event", title="Zahnarzt", start="2028-04-05T10:00")
+    assert not sent
+    day = {"from": "2028-04-05", "to": "2028-04-05"}
+    [mine] = tool.call("list_events", **day)
+    assert mine["dabei"] == ["Mara"] and not mine["fuer_alle_sichtbar"] and tool.call("list_busy", **day) == []
+    tom = login("Tom")
+    hidden = tom.post("/api/events", json={"title": "Geheim", "start": "2028-04-05T15:00"}).json()["id"]
+    assert tool.call("list_busy", **day) == [{"name": "Tom", "start": "2028-04-05T15:00", "end": "2028-04-05T17:00", "all_day": False}]
+    assert len(tool.call("list_events", **day)) == 1
+    assert "gibt es nicht" in tool.call("update_event", id=hidden, title="X") and "gibt es nicht" in tool.call("delete_event", id=hidden)
+    tool.call("update_event", id=event["id"], shared=True)
+    assert [e["title"] for e in tom.get("/api/events").json() if e["id"] == event["id"]] == ["Zahnarzt"]
+    tool.call("delete_event", id=event["id"])
+    tom.delete(f"/api/events/{hidden}")
 
 
 def test_umfrage(tool, sent):

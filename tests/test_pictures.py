@@ -1,7 +1,9 @@
 import io
 import json
 import urllib.error
+from datetime import datetime
 
+import events
 import photos
 import pictures
 import pytest
@@ -56,6 +58,36 @@ def new(client, title="Grillen", start="2099-07-10T18:00"):
 
 def picture(client, event_id):
     return next(e["picture"] for e in client.get("/api/events").json() if e["id"] == event_id)
+
+
+def test_bild_verschwindet_wenn_der_termin_um_ist(login, web, tmp_path, monkeypatch):
+    tom = login("Tom")
+    event_id, _ = new(tom)
+    whole_day = tom.post("/api/events", json={"title": "Kanutour", "start": "2099-07-10T00:00", "all_day": True}).json()["id"]
+    refresh()
+    files = lambda: len(list(tmp_path.iterdir()))
+    before = files()
+    calls = len(web["urls"])
+    # Bis 20:00 geht der eine, der ganztägige bis Mitternacht
+    for now, gone in (("2099-07-10T19:59", 0), ("2099-07-10T20:00", 1), ("2099-07-10T23:59", 1), ("2099-07-11T00:00", 2)):
+        monkeypatch.setattr(events, "now_berlin", lambda now=now: datetime.fromisoformat(now))
+        refresh()
+        assert files() == before - gone, now
+    assert picture(tom, event_id) is None and len(web["urls"]) == calls  # und sucht sich kein neues
+    for i in (event_id, whole_day):
+        tom.delete(f"/api/events/{i}")
+
+
+def test_gemeinsame_termine_suchen_zuerst(login, ids, web):
+    tom = login("Tom")
+    data = {"title": "Joggen", "start": "2099-01-01T08:00"}
+    made = [tom.post("/api/events", json=data | extra).json()["id"] for extra in ({}, {"title": "Wandern", "start": "2099-02-01T08:00", "user_ids": [ids["Mara"]]})]
+    web["asked"].clear()
+    refresh()
+    titles = [a[0]["titel"] for a in web["asked"] if "titel" in a[0]]
+    assert titles.index("Wandern") < titles.index("Joggen")
+    for i in made:
+        tom.delete(f"/api/events/{i}")
 
 
 def test_foto_folgt_dem_termin(login, web, tmp_path):

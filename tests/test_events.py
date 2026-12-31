@@ -61,3 +61,36 @@ def test_erinnerung_einmal_am_vorabend(db, sent, grill, monkeypatch):
         events.remind(db)
         assert len(sent) == expected
     assert sent[0][0] == "reminder"
+
+
+def test_privat_bis_jemand_dazukommt(login, ids, sent):
+    """Ohne Angabe sieht ihn nur, wer ihn angelegt hat. Die anderen sehen nur die belegte Zeit, auch Admins."""
+    tom, mara, lena, admin = login("Tom"), login("Mara"), login("Lena"), login("Smitty")
+    sent.clear()
+    data = {"title": "Zahnarzt", "place": "Praxis", "start": "2028-03-01T10:00"}
+    event_id = tom.post("/api/events", json=data).json()["id"]
+    sees = lambda client: any(e["id"] == event_id for e in client.get("/api/events").json())
+    blocks = lambda client: [b for b in client.get("/api/events/busy").json() if b["start"].startswith("2028-03-01")]
+    assert not sent and sees(tom) and not blocks(tom)
+    for other in (mara, admin):
+        assert not sees(other)
+        assert blocks(other) == [{"name": "Tom", "start": "2028-03-01T10:00", "end": "2028-03-01T12:00", "all_day": False}]
+        for answer in (other.put(f"/api/events/{event_id}/answer", json={"answer": "yes"}), other.put(f"/api/events/{event_id}", json=data), other.delete(f"/api/events/{event_id}")):
+            assert answer.status_code == 404
+    assert "Zahnarzt" not in admin.get("/").text
+    # Dazugeholt: Mara sieht alles, ist aber erst belegt, wenn sie zusagt
+    tom.put(f"/api/events/{event_id}", json=data | {"user_ids": [ids["Mara"]]})
+    assert [s[1] for s in sent] == [["Mara"]] and sees(mara) and not blocks(mara) and not sees(lena)
+    assert [b["name"] for b in blocks(lena)] == ["Tom"]
+    mara.put(f"/api/events/{event_id}/answer", json={"answer": "yes"})
+    assert [b["name"] for b in blocks(lena)] == ["Mara", "Tom"]
+    # Freigegeben: alle sehen ihn, eingeladen ist dadurch niemand
+    sent.clear()
+    tom.put(f"/api/events/{event_id}", json=data | {"user_ids": [], "shared": True})
+    assert not sent and sees(lena) and not blocks(lena)
+    tom.put(f"/api/events/{event_id}", json=data)  # ohne Angabe bleibt die Freigabe
+    assert sees(lena)
+    tom.put(f"/api/events/{event_id}", json=data | {"shared": False})
+    assert not sees(lena)
+    assert tom.delete(f"/api/events/{event_id}").status_code == 200 and not blocks(lena)
+    assert login().get("/api/events/busy").status_code == 401

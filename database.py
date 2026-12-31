@@ -159,6 +159,7 @@ _ensure_column("users", "notify_off", "TEXT")
 _ensure_column("users", "iban", "TEXT")
 _ensure_column("users", "iban_name", "TEXT")
 _ensure_column("polls", "imported", "BOOLEAN", "NOT NULL DEFAULT 0")
+_ensure_column("events", "shared", "BOOLEAN", "NOT NULL DEFAULT 0")
 
 
 # Analoge Selbst-Migration für Indizes: index=True auf einer Column wirkt nur bei

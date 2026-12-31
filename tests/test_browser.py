@@ -153,6 +153,37 @@ def test_aufgaben_auf_home(page):
     assert not page.locator("[data-todo=photo]").count()
 
 
+def test_termin_ist_erst_einmal_privat(page):
+    """Von anderen sieht man nur „Belegt“. Eigene bleiben privat, bis man jemanden antippt oder sie freigibt."""
+    page.click("#mainNav [data-screen=calendar]")
+    page.wait_for_selector("#eventBusy >> text=Tom · Belegt")
+    assert "Zahnarzt" not in page.content()
+    page.click("#addEventButton")
+    page.wait_for_timeout(700)
+    pressed = lambda: page.evaluate("[...document.querySelectorAll('#modalBody .person-chip[aria-pressed=true]')].map((c) => c.textContent)")
+    assert pressed() == ["Mara"] and not page.is_checked("#eventShared")
+    page.click("#eventEveryone")
+    assert len(pressed()) == page.locator("#modalBody .person-chip").count()
+    page.click("#eventEveryone")
+    assert pressed() == ["Mara"]
+    page.fill("#eventTitle", "Friseur")
+    page.click("#modalSubmit")
+    card = page.locator("#eventList .event", has_text="Friseur")
+    card.get_by_text("Privat").wait_for()
+    assert not card.locator(".event-answer").count()
+    card.locator(".poll-menu").click()
+    page.wait_for_timeout(600)
+    page.click("#modalBody .person-chip >> text=Lena")
+    page.click("#modalSubmit")
+    card.locator(".event-answer").wait_for()
+    assert card.locator(".event-face").count() == 2
+    card.locator(".poll-menu").click()
+    page.wait_for_timeout(600)
+    page.click("#eventDelete")
+    page.click("#confirmDialogOk")
+    card.wait_for(state="detached")
+
+
 def test_rechenweg_beispiel(page):
     page.click("#mainNav [data-screen=costs]")
     page.click("#costsViewRow [data-view=open]")

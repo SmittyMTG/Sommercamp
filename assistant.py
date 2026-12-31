@@ -404,7 +404,7 @@ def _plain(result):
 
 def _event_view(e: dict) -> dict:
     groups = {"yes": "dabei", "open": "offen", "no": "nicht_dabei"}
-    view = {k: e[k] for k in ("id", "title", "place", "start", "end", "all_day", "creator")}
+    view = {k: e[k] for k in ("id", "title", "place", "start", "end", "all_day", "creator")} | {"fuer_alle_sichtbar": e["shared"]}
     return view | {label: [p["name"] for p in e["people"] if p["answer"] == a] for a, label in groups.items()}
 
 
@@ -435,10 +435,16 @@ def list_events(db: Session, me: User, a: dict):
     return [_event_view(e) for e in events.list_events(db, me) if e["end"][:10] >= first[:10] and e["start"][:10] <= last[:10]][:100]
 
 
+def list_busy(db: Session, me: User, a: dict):
+    today = f"{events.now_berlin():%Y-%m-%d}"
+    first, last = str(a.get("from") or today), str(a.get("to") or "9999")
+    return [b for b in events.busy(db, me) if b["end"][:10] >= first[:10] and b["start"][:10] <= last[:10]][:200]
+
+
 def create_event(db: Session, me: User, a: dict):
     data = events.EventData(
         title=a["title"], place=a.get("place") or "", start=a["start"], end=a.get("end"),
-        all_day=a.get("all_day", False), user_ids=_ids(db, a.get("people", ["alle"]), me))
+        all_day=a.get("all_day", False), user_ids=_ids(db, a.get("people", ["ich"]), me), shared=a.get("shared", False))
     return {"id": events.create_event(db, me, data).id, "angelegt": True}
 
 
@@ -450,7 +456,7 @@ def update_event(db: Session, me: User, a: dict):
     data = events.EventData(
         title=a.get("title", old["title"]), place=a.get("place", old["place"]), start=start,
         end=a.get("end", old["end"]), all_day=a.get("all_day", old["all_day"]),
-        user_ids=_ids(db, a["people"], me) if "people" in a else [p["id"] for p in old["people"]])
+        user_ids=_ids(db, a["people"], me) if "people" in a else [p["id"] for p in old["people"]], shared=a.get("shared"))
     if "start" in a and "end" not in a:
         # Nur verschoben: die Dauer bleibt
         data.end = data.start + (datetime.fromisoformat(old["end"]) - datetime.fromisoformat(old["start"]))
@@ -652,7 +658,8 @@ _ID = {"type": "integer"}
 _TEXT = {"type": "string"}
 _TIME = {"type": "string", "description": "Deutsche Ortszeit, z. B. 2027-07-10T18:00. Bei ganztägigen Terminen reicht das Datum, das Ende ist der letzte Tag."}
 _PEOPLE = {"type": "array", "items": _TEXT, "description": "Namen wie in get_overview, „alle“ für alle"}
-_EVENT = {"title": _TEXT, "place": _TEXT, "start": _TIME, "end": _TIME, "all_day": {"type": "boolean"}, "people": _PEOPLE}
+_EVENT = {"title": _TEXT, "place": _TEXT, "start": _TIME, "end": _TIME, "all_day": {"type": "boolean"}, "people": _PEOPLE,
+          "shared": {"type": "boolean", "description": "Für alle sichtbar, auch ohne Einladung"}}
 _TASK = {"title": {"type": "string", "maxLength": 120}, "people": _PEOPLE, "due": {"type": "string", "description": "Fällig am, JJJJ-MM-TT"}, "private": {"type": "boolean"}}
 _AMOUNT = {"type": "number", "exclusiveMinimum": 0, "description": "Gesamtbetrag in Euro"}
 _EXPENSE = {
@@ -665,9 +672,10 @@ overview.__name__ = "get_overview"
 
 TOOLS = {t["spec"]["name"]: t for t in (
     _tool(overview, "Überblick", "Wer bin ich, heutiges Datum, alle Namen, was ich bekomme oder schulde, meine Aufgaben, nächste Termine, offene Umfragen. Vor Terminen mit „morgen“ oder „Samstag“ zuerst aufrufen.", read=True),
-    _tool(list_events, "Termine ansehen", "Termine der Gruppe mit Zu- und Absagen, ohne Angaben alles ab heute.", {"from": _TIME, "to": _TIME}, read=True),
-    _tool(create_event, "Termin anlegen", "Legt einen Termin an und benachrichtigt die Eingeladenen. Ohne end dauert er zwei Stunden, ohne people sind alle eingeladen.", _EVENT, ("title", "start")),
-    _tool(update_event, "Termin ändern", "Ändert nur die angegebenen Felder. people ersetzt die ganze Gästeliste.", {"id": _ID, **_EVENT}, ("id",), destructive=True),
+    _tool(list_events, "Termine ansehen", "Termine, die ich sehen darf, mit Zu- und Absagen, ohne Angaben alles ab heute. Wann die anderen sonst keine Zeit haben, steht in list_busy.", {"from": _TIME, "to": _TIME}, read=True),
+    _tool(list_busy, "Belegte Zeiten ansehen", "Wann die anderen wegen privater Termine keine Zeit haben, ohne Inhalt. Vor einem gemeinsamen Termin hier nachsehen.", {"from": _TIME, "to": _TIME}, read=True),
+    _tool(create_event, "Termin anlegen", "Legt einen Termin an. Ohne people ist er privat, die anderen sehen nur, dass ich belegt bin. Wer in people steht, sieht ihn ganz und bekommt eine Einladung. Ohne end dauert er zwei Stunden.", _EVENT, ("title", "start")),
+    _tool(update_event, "Termin ändern", "Ändert nur die angegebenen Felder. people ersetzt die ganze Gästeliste, wer herausfällt, sieht den Termin nicht mehr.", {"id": _ID, **_EVENT}, ("id",), destructive=True),
     _tool(delete_event, "Termin löschen", "Löscht einen Termin und sagt den Eingeladenen ab.", {"id": _ID}, ("id",), destructive=True),
     _tool(answer_event, "Zu- oder absagen", "Sagt für mich zu (coming true) oder ab.", {"id": _ID, "coming": {"type": "boolean"}}, ("id", "coming")),
     _tool(list_tasks, "Aufgaben ansehen", "Gemeinsame Aufgaben der Gruppe und meine privaten, was zuerst fällig ist oben.", {"include_done": {"type": "boolean"}}, read=True),

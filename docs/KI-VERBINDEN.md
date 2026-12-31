@@ -58,13 +58,15 @@ und mit Schreibrecht (Stand 31.12.2026). Abgeglichen wird, wenn man darum bittet
   Verschobenes anpassen.“
 - „Schau in meinen Kalender, ob ich bei den offenen Sommercamp-Terminen Zeit habe, und schlag mir Zu- und Absagen vor.“
 
-Andersherum aufpassen: Was in Sommercamp steht, sieht die ganze Gruppe. Private Termine gehören dort nicht hinein.
+- „Trag meine Google-Termine der nächsten vier Wochen privat in Sommercamp ein.“ Die anderen sehen dann nur, dass
+  man belegt ist, nicht womit. Erst wer eingeladen wird, sieht den Termin.
+- „Wann haben im Juli alle Zeit?“
 
 ## Werkzeuge
 
 | Bereich | Werkzeuge |
 |---|---|
-| Lesen | `get_overview`, `list_events`, `list_tasks`, `list_polls`, `list_expenses`, `get_history` |
+| Lesen | `get_overview`, `list_events`, `list_busy`, `list_tasks`, `list_polls`, `list_expenses`, `get_history` |
 | Termine | `create_event`, `update_event`, `delete_event`, `answer_event` |
 | Aufgaben | `create_task`, `update_task`, `complete_task`, `take_task`, `delete_task` |
 | Umfragen | `create_poll`, `import_poll` (aus WhatsApp), `vote`, `close_poll`, `delete_poll` |

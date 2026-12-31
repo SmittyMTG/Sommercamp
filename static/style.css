@@ -621,8 +621,8 @@ select{-webkit-appearance:none;appearance:none;padding-right:42px;background-ima
 .task .compact{flex:none;padding:9px 13px;font-size:13.5px}.task .poll-menu{margin:0 -6px 0 0}
 .task.done .task-text>b{color:var(--muted);text-decoration:line-through}
 #taskList>.home-section:first-child{margin-top:18px}#taskList>.link-button{margin-top:12px}
-#eventTasks{margin-top:12px}#eventTasks span{min-width:0}#eventTasks :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#eventTasks small{font-weight:500;color:var(--muted);margin-top:2px}
-.cal-grid i.due{border-radius:1.5px;background:#fff}
+:is(#eventTasks,#eventBusy){margin-top:12px}:is(#eventTasks,#eventBusy) span{min-width:0}:is(#eventTasks,#eventBusy) :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}:is(#eventTasks,#eventBusy) small{font-weight:500;color:var(--muted);margin-top:2px}
+.cal-grid i.due{border-radius:1.5px;background:#fff}.cal-grid i.busy{background:none;box-shadow:inset 0 0 0 1.2px var(--tag-color)}
 /* "Mehr" sitzt oben: Dort gibt es unten keinen aktiven Reiter */
 .tabbar.no-tab:not(:active) :is(.lens,.lens-gl){visibility:hidden}
 .filter-row.tabbar.no-tab:not(:active) .filter{color:var(--text)}

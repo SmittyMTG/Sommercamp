@@ -1,5 +1,6 @@
 /* Kalender (siehe events.py): Monatsblatt mit Punkten in den Farben der Leute, darunter
-   die Termine des gewählten Tags oder, ohne Auswahl, alles Kommende. */
+   die Termine des gewählten Tags oder, ohne Auswahl, alles Kommende. Private Termine der
+   anderen kommen nur als belegte Zeit an, ihren Inhalt schickt der Server gar nicht erst. */
 (() => {
   const grid = document.getElementById("calGrid");
   const title = document.getElementById("calTitle");
@@ -17,7 +18,10 @@
     pin: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c4.500-4.600 7-8 7-11.300A7 7 0 0 0 5 9.700C5 13 7.500 16.400 12 21z"/><circle cx="12" cy="9.700" r="2.500"/></svg>`,
     dots: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.900"/><circle cx="12" cy="12" r="1.900"/><circle cx="19" cy="12" r="1.900"/></g></svg>`,
   };
+  const LOCK = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.500" width="14" height="10" rx="2.500"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/></svg>`;
+  const BUSY_ROWS = 5;
   let events = [];
+  let busy = []; // {name, start, end, all_day}
   let loaded = "";
   let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   let picked = null; // "2027-07-10" oder null
@@ -28,7 +32,8 @@
   const day = (iso) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
   const text = (iso, opts) => day(iso).toLocaleDateString("de-DE", opts);
   const on = (e, k) => e.start.slice(0, 10) <= k && k <= e.end.slice(0, 10);
-  const upcoming = () => events.filter((e) => (e.all_day ? `${e.end.slice(0, 10)}T23:59` : e.end) >= `${key(new Date())}T${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`);
+  const alone = (e) => !e.shared && e.people.length === 1;
+  const upcoming = (all = events) => all.filter((e) => (e.all_day ? `${e.end.slice(0, 10)}T23:59` : e.end) >= `${key(new Date())}T${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`);
 
   // "Donnerstag, 19:00 bis Fr. 03:00", "Dienstag bis 27. Juli"
   function when(e, opts) {
@@ -54,8 +59,13 @@
       const k = key(d);
       const here = events.filter((e) => on(e, k));
       const due = tasks.filter((t) => t.due === k);
-      const dots = due.slice(0, 1).map(() => `<i class="due"></i>`).join("") + here.slice(0, due.length ? 2 : 3).map((e) => `<i style="--tag-color:${USER_COLORS[e.creator] || "#fff"}"></i>`).join("");
-      cells.push(`<button type="button" data-day="${k}" class="${d.getMonth() === month.getMonth() ? "" : "other "}${k === today ? "today " : ""}${k === picked ? "picked" : ""}" aria-label="${text(k, { day: "numeric", month: "long" })}${here.length ? `, ${here.length} Termine` : ""}${due.length ? `, ${due.length} Aufgaben` : ""}" aria-pressed="${k === picked}">${d.getDate()}<span>${dots}</span></button>`);
+      const away = [...new Set(busy.filter((b) => on(b, k)).map((b) => b.name))];
+      const dots = [
+        ...due.slice(0, 1).map(() => `<i class="due"></i>`),
+        ...here.map((e) => `<i style="--tag-color:${USER_COLORS[e.creator] || "#fff"}"></i>`),
+        ...away.map((name) => `<i class="busy" style="--tag-color:${USER_COLORS[name] || "#fff"}"></i>`),
+      ].slice(0, 3).join("");
+      cells.push(`<button type="button" data-day="${k}" class="${d.getMonth() === month.getMonth() ? "" : "other "}${k === today ? "today " : ""}${k === picked ? "picked" : ""}" aria-label="${text(k, { day: "numeric", month: "long" })}${here.length ? `, ${here.length} Termine` : ""}${due.length ? `, ${due.length} Aufgaben` : ""}${away.length ? `, belegt: ${away.map(escapeHtml).join(", ")}` : ""}" aria-pressed="${k === picked}">${d.getDate()}<span>${dots}</span></button>`);
     }
     grid.innerHTML = cells.join("");
   }
@@ -69,17 +79,17 @@
         <h3></h3>
         <p>${ICON.clock}<span>${when(e, { weekday: "long" })}</span></p>
         ${e.place ? `<p><a target="_blank" rel="noopener">${ICON.pin}<span>${escapeHtml(e.place)}</span></a></p>` : ""}
-        <button type="button" class="event-people" aria-label="Wer ist dabei?">${e.people.map(face).join("")}</button>
-        <div class="event-answer"><button type="button" class="secondary compact${e.mine === "yes" ? " on" : ""}" data-answer="yes">Dabei</button><button type="button" class="secondary compact${e.mine === "no" ? " on no" : ""}" data-answer="no">Nicht dabei</button></div>
+        ${alone(e) ? `<p>${LOCK}<span>Privat</span></p>` : `<button type="button" class="event-people" aria-label="Wer ist dabei?">${e.people.map(face).join("")}</button>
+        <div class="event-answer"><button type="button" class="secondary compact${e.mine === "yes" ? " on" : ""}" data-answer="yes">Dabei</button><button type="button" class="secondary compact${e.mine === "no" ? " on no" : ""}" data-answer="no">Nicht dabei</button></div>`}
         <p class="error-text hidden" role="status"></p>
       </div>
       ${e.can_edit ? `<button type="button" class="icon-button poll-menu" aria-label="Termin bearbeiten">${ICON.dots}</button>` : ""}`;
     el.querySelector("h3").textContent = e.title;
     const link = el.querySelector("a");
     if (link) link.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.place)}`;
-    el.querySelector(".event-people").addEventListener("click", () => showPeople(e));
+    el.querySelector(".event-people")?.addEventListener("click", () => showPeople(e));
     el.querySelector(".poll-menu")?.addEventListener("click", () => edit(e));
-    el.querySelector(".event-answer").addEventListener("click", async (ev) => {
+    el.querySelector(".event-answer")?.addEventListener("click", async (ev) => {
       const answer = ev.target.closest("[data-answer]")?.dataset.answer;
       if (!answer || answer === e.mine) return;
       try {
@@ -103,7 +113,11 @@
     const box = document.getElementById("eventTasks");
     box.classList.toggle("hidden", !due.length);
     box.innerHTML = due.map((t) => `<button type="button" class="group-row clickable"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6.500l1.800 1.800 3.200-3.600M3.500 16.500l1.800 1.800 3.200-3.600M12.500 7h8M12.500 17h8"/></svg><span><b>${escapeHtml(t.title)}</b><small>${escapeHtml([text(t.due, { weekday: "short", day: "numeric", month: "short" }), t.private ? "Privat" : t.people.map((p) => p.name).join(", ")].filter(Boolean).join(" · "))}</small></span></button>`).join("");
-    if (!shown.length && !(picked && due.length)) list.innerHTML = `<div class="empty-state"><p>${picked ? "Nichts geplant." : "Noch keine Termine."}</p></div>`;
+    const away = picked ? busy.filter((b) => on(b, picked)) : upcoming(busy).slice(0, BUSY_ROWS);
+    const busyBox = document.getElementById("eventBusy");
+    busyBox.classList.toggle("hidden", !away.length);
+    busyBox.innerHTML = away.map((b) => `<div class="group-row">${LOCK}<span><b>${escapeHtml(b.name)} · Belegt</b><small>${when(b, { weekday: "short", day: "numeric", month: "short" })}</small></span></div>`).join("");
+    if (!shown.length && !(picked && (due.length || away.length))) list.innerHTML = `<div class="empty-state"><p>${picked ? "Nichts geplant." : "Noch keine Termine."}</p></div>`;
   }
 
   // Home zeigt den nächsten eigenen Termin groß, zwei weitere als Zeilen
@@ -141,11 +155,12 @@
   const render = () => { renderMonth(); renderList(); renderHome(); renderTodos(); };
 
   async function load() {
-    const fresh = await api("/api/events");
-    const signature = JSON.stringify(fresh) + key(new Date());
+    const [fresh, away] = await Promise.all([api("/api/events"), api("/api/events/busy")]);
+    const signature = JSON.stringify([fresh, away]) + key(new Date());
     if (signature === loaded) return;
     loaded = signature;
     events = fresh;
+    busy = away;
     render();
   }
 
@@ -164,7 +179,7 @@
     const { users, me } = await fetchUsersAndMe();
     const base = picked && picked >= key(new Date()) ? picked : key(new Date());
     const start = e?.start || `${base}T${pad(Math.min(22, new Date().getHours() + 1))}:00`;
-    const chosen = new Set(e ? e.people.map((p) => p.id) : users.map((u) => u.id));
+    const chosen = new Set(e ? e.people.map((p) => p.id) : [me.id]);
     openModal({
       eyebrow: "Termin",
       title: e ? "Termin bearbeiten" : "Neuer Termin",
@@ -175,7 +190,8 @@
         <label class="stepper"><span>Ganztägig</span><input type="checkbox" class="switch" id="eventAllDay"></label>
         <div class="event-when"><span>Beginn</span><input type="date" id="eventStartDay" aria-label="Beginn, Tag" required><input type="time" id="eventStartTime" aria-label="Beginn, Uhrzeit"></div>
         <div class="event-when"><span>Ende</span><input type="date" id="eventEndDay" aria-label="Ende, Tag" required><input type="time" id="eventEndTime" aria-label="Ende, Uhrzeit"></div>
-        <div><div class="eyebrow">Wer?</div><div class="person-chips">${users.map((u) => `<button type="button" class="person-chip" data-id="${u.id}" style="--tag-color:${u.color || "#fff"}" aria-pressed="${chosen.has(u.id) || u.id === me.id}"${u.id === (e ? users.find((x) => x.username === e.creator)?.id : me.id) ? " disabled" : ""}>${escapeHtml(u.username)}</button>`).join("")}</div></div>
+        <div><div class="eyebrow">Wer?</div><div class="person-chips"><button type="button" class="person-chip" id="eventEveryone" style="--tag-color:#fff">Alle</button>${users.map((u) => `<button type="button" class="person-chip" data-id="${u.id}" style="--tag-color:${u.color || "#fff"}" aria-pressed="${chosen.has(u.id) || u.id === me.id}"${u.id === (e ? users.find((x) => x.username === e.creator)?.id : me.id) ? " disabled" : ""}>${escapeHtml(u.username)}</button>`).join("")}</div></div>
+        <label class="stepper"><span>Für alle sichtbar</span><input type="checkbox" class="switch" id="eventShared"></label>
         ${e ? `<button type="button" class="secondary danger-text" id="eventDelete">Termin löschen</button>` : ""}
         <p class="error-text hidden" id="eventError"></p>`,
       onSubmit: async () => {
@@ -186,7 +202,7 @@
         const at = (which) => `${f(`${which}Day`).value}T${allDay ? "00:00" : f(`${which}Time`).value || "00:00"}`;
         const body = {
           title: f("Title").value, place: f("Place").value, all_day: allDay, start: at("Start"), end: at("End"),
-          user_ids: [...modalBody.querySelectorAll('.person-chip[aria-pressed="true"]')].map((c) => Number(c.dataset.id)),
+          user_ids: chips().filter(isOn).map((c) => Number(c.dataset.id)), shared: f("Shared").checked,
         };
         try {
           await api(e ? `/api/events/${e.id}` : "/api/events", e ? "PUT" : "POST", body);
@@ -203,11 +219,14 @@
       },
     });
     const f = (id) => document.getElementById(`event${id}`);
+    const chips = () => [...modalBody.querySelectorAll(".person-chip[data-id]")];
+    const isOn = (chip) => chip.getAttribute("aria-pressed") === "true";
     const local = (which) => new Date(`${f(`${which}Day`).value}T${f(`${which}Time`).value || "00:00"}`);
     const set = (which, d) => { f(`${which}Day`).value = key(d); f(`${which}Time`).value = `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
     f("Title").value = e?.title || "";
     f("Place").value = e?.place || "";
     f("AllDay").checked = !!e?.all_day;
+    f("Shared").checked = !!e?.shared;
     set("Start", new Date(start));
     set("End", new Date(e ? e.end : new Date(start).getTime() + 2 * 3600e3));
     if (e?.all_day) { f("StartTime").value = "18:00"; f("EndTime").value = "20:00"; }
@@ -224,10 +243,14 @@
     }));
     modalBody.querySelector(".person-chips").addEventListener("click", (ev) => {
       const chip = ev.target.closest(".person-chip");
-      if (chip) chip.setAttribute("aria-pressed", chip.getAttribute("aria-pressed") !== "true");
+      if (!chip) return;
+      const turnOn = !isOn(chip);
+      (chip === f("Everyone") ? chips().filter((c) => !c.disabled) : [chip]).forEach((c) => c.setAttribute("aria-pressed", turnOn));
+      f("Everyone").setAttribute("aria-pressed", chips().every(isOn));
     });
+    f("Everyone").setAttribute("aria-pressed", chips().every(isOn));
     f("Delete")?.addEventListener("click", async () => {
-      if (!(await showConfirm("Alle Eingeladenen bekommen Bescheid.", "Löschen", "Termin löschen?"))) return;
+      if (!(await showConfirm(alone(e) ? "Er ist dann ganz weg." : "Alle Eingeladenen bekommen Bescheid.", "Löschen", "Termin löschen?"))) return;
       await api(`/api/events/${e.id}`, "DELETE");
       closeModal();
       await load();

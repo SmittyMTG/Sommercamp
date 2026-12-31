@@ -1,4 +1,5 @@
-"""Termine: wann, wo, wer. Alle sehen alle Termine, Eingeladene sagen zu oder ab.
+"""Termine: wann, wo, wer. Eingeladene sehen einen Termin und sagen zu oder ab. Alle anderen
+sehen nur, wer in dieser Zeit belegt ist, außer der Termin ist für alle freigegeben (shared).
 
 Zeiten liegen als deutsche Ortszeit ohne Zeitzone in der Datenbank, so wie man sie
 eingibt. Bei ganztägigen Terminen zählt nur das Datum, das Ende ist der letzte Tag.
@@ -32,6 +33,7 @@ class Event(Base):
     end = Column(DateTime, nullable=False)
     all_day = Column(Boolean, nullable=False, default=False)
     creator_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    shared = Column(Boolean, nullable=False, default=False)
     reminded = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
@@ -51,7 +53,8 @@ class EventData(BaseModel):
     start: datetime
     end: datetime | None = None
     all_day: bool = False
-    user_ids: list[int]
+    user_ids: list[int] = []
+    shared: bool | None = None  # ohne Angabe: neu nicht freigegeben, beim Ändern wie bisher
 
 
 class Answer(BaseModel):
@@ -64,6 +67,10 @@ def now_berlin() -> datetime:
 
 def _is_admin(user: User) -> bool:
     return (user.role or "").strip().lower() == "admin"
+
+
+def is_over(e: Event) -> bool:
+    return e.end + timedelta(days=1 if e.all_day else 0) <= now_berlin()
 
 
 def when(e: Event) -> str:
@@ -103,7 +110,28 @@ def _people(db: Session, event_id: int) -> dict[int, EventPerson]:
     return {p.user_id: p for p in db.query(EventPerson).filter(EventPerson.event_id == event_id)}
 
 
+def _sees(event: Event, me: User, people) -> bool:
+    """Auch Admins sehen Privates nicht. Wer den Termin erstellt hat, steht immer in people."""
+    return event.shared or me.id in people
+
+
+def busy(db: Session, me: User) -> list[dict]:
+    """Wer wann keine Zeit hat, aus Terminen, die ich nicht sehe. Je Person eine Zeile, ohne Kennung
+    und Inhalt: So verrät es nicht, wer sich mit wem trifft."""
+    names = dict(db.query(User.id, User.username))
+    people: dict[int, dict[int, str]] = {}
+    for p in db.query(EventPerson):
+        people.setdefault(p.event_id, {})[p.user_id] = p.answer
+    rows = {
+        (e.start.isoformat(timespec="minutes"), e.end.isoformat(timespec="minutes"), e.all_day, names[uid])
+        for e in db.query(Event) if not _sees(e, me, people.get(e.id, {}))
+        for uid, answer in people.get(e.id, {}).items() if answer == "yes" and uid in names
+    }
+    return [{"name": name, "start": start, "end": end, "all_day": all_day} for start, end, all_day, name in sorted(rows)]
+
+
 def list_events(db: Session, me: User) -> list[dict]:
+    """Nur was ich sehen darf, den Rest gibt es bei busy()."""
     names = dict(db.query(User.id, User.username))
     people: dict[int, list[EventPerson]] = {}
     for p in db.query(EventPerson).order_by(EventPerson.id):
@@ -121,10 +149,11 @@ def list_events(db: Session, me: User) -> list[dict]:
             "creator": names.get(e.creator_id, "?"),
             "people": [{"id": p.user_id, "name": names[p.user_id], "answer": p.answer} for p in people.get(e.id, [])],
             "mine": next((p.answer for p in people.get(e.id, []) if p.user_id == me.id), None),
+            "shared": e.shared,
             "can_edit": e.creator_id == me.id or _is_admin(me),
             "picture": pictures.path_for(e, drawn),
         }
-        for e in db.query(Event).order_by(Event.start, Event.id)
+        for e in db.query(Event).order_by(Event.start, Event.id) if _sees(e, me, {p.user_id for p in people.get(e.id, [])})
     ]
 
 
@@ -136,7 +165,7 @@ def next_event(db: Session, me: User) -> dict | None:
 
 
 def create_event(db: Session, me: User, data: EventData) -> Event:
-    event = Event(creator_id=me.id, **_clean(data))
+    event = Event(creator_id=me.id, shared=bool(data.shared), **_clean(data))
     db.add(event)
     db.flush()
     known = {i for (i,) in db.query(User.id)}
@@ -148,10 +177,16 @@ def create_event(db: Session, me: User, data: EventData) -> Event:
     return event
 
 
-def _own(event_id: int, me: User, db: Session) -> Event:
+def _visible(event_id: int, me: User, db: Session) -> Event:
     event = db.get(Event, event_id)
-    if not event:
+    # Dieselbe Antwort wie bei einem gelöschten: Dass es ihn gibt, geht niemanden etwas an
+    if not event or not _sees(event, me, _people(db, event_id)):
         raise HTTPException(404, "Diesen Termin gibt es nicht mehr")
+    return event
+
+
+def _own(event_id: int, me: User, db: Session) -> Event:
+    event = _visible(event_id, me, db)
     if event.creator_id != me.id and not _is_admin(me):
         raise HTTPException(403, "Das darf nur, wer den Termin erstellt hat")
     return event
@@ -163,6 +198,8 @@ def update_event(db: Session, me: User, event_id: int, data: EventData) -> Event
     moved = any(getattr(event, k) != values[k] for k in ("place", "start", "end", "all_day"))
     for key, value in values.items():
         setattr(event, key, value)
+    if data.shared is not None:
+        event.shared = data.shared
     if moved:
         event.reminded = False
     before = _people(db, event_id)
@@ -196,12 +233,10 @@ def delete_event(db: Session, me: User, event_id: int) -> None:
 
 
 def answer_event(db: Session, me: User, event_id: int, answer: str) -> None:
-    event = db.get(Event, event_id)
-    if not event:
-        raise HTTPException(404, "Diesen Termin gibt es nicht mehr")
+    event = _visible(event_id, me, db)
     person = _people(db, event_id).get(me.id)
     if person is None:
-        # Wer nicht eingeladen war, darf sich trotzdem dazusetzen
+        # Freigegeben, aber nicht eingeladen: darf sich trotzdem dazusetzen
         person = EventPerson(event_id=event_id, user_id=me.id)
         db.add(person)
     changed = person.answer != answer
@@ -235,6 +270,11 @@ router = APIRouter(prefix="/api/events")
 @router.get("")
 def get_events(me: User = Depends(current_user), db: Session = Depends(get_db)):
     return list_events(db, me)
+
+
+@router.get("/busy")
+def get_busy(me: User = Depends(current_user), db: Session = Depends(get_db)):
+    return busy(db, me)
 
 
 @router.post("")
