@@ -295,11 +295,12 @@ def test_listen(tool, login, sent):
     assert "gibt es nicht" in tool.call("create_task", title="x", list="Baumarkt")
     assert "Leute aus der Liste" in tool.call("create_task", title="x", list="Einkaufen", people=["Lena"])
     assert tool.call("list_task_lists") == [{"id": shop, "name": "Einkaufen", "creator": "Mara", "people": ["Mara", "Tom"], "offen": 1}]
-    assert [(t["title"], t["liste"], t["people"]) for t in tool.call("list_tasks", list="Einkaufen")] == [("Kohle", "Einkaufen", [])]
+    assert [(t["title"], t["liste"], t["people"]) for t in tool.call("list_tasks", list="Einkaufen")] == [("Kohle", "Einkaufen", ["Mara"])]
     # Heraus aus der Liste wird sie privat, nicht für alle sichtbar
     tool.call("update_task", id=coal, list="")
     assert tool.call("list_tasks")[0]["private"] and login("Tom").get("/api/tasks").json() == []
     tool.call("update_task", id=coal, list="Einkaufen")
+    assert tool.call("list_tasks")[0]["people"] == ["Mara"]
     tool.call("update_task_list", id=shop, name="Grillen")
     assert login("Tom").get("/api/tasks").json()[0]["list"] == "Grillen"
     as_user(tool, login, "Tom")
@@ -312,7 +313,8 @@ def test_aufgabe_ist_ohne_angabe_privat(tool):
     task = lambda i: next(t for t in tool.call("list_tasks") if t["id"] == i)
     mine = tool.call("create_task", title="Pass", remind_at="2099-07-08T18:30")["id"]
     assert (task(mine)["private"], task(mine)["remind_at"]) == (True, "2099-07-08T18:30")
-    assert not task(tool.call("create_task", title="Frei", people=[])["id"])["private"]
+    assert task(tool.call("create_task", title="Leer", people=[])["id"])["private"]
+    assert not task(tool.call("create_task", title="Wer will", private=False)["id"])["private"]
     tool.call("update_task", id=mine, people=["Tom"])
     assert (task(mine)["private"], task(mine)["people"], task(mine)["remind_at"]) == (False, ["Tom"], "2099-07-08T18:30")
     tool.call("update_task", id=mine, people=["ich"], remind_at="")

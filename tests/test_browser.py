@@ -495,13 +495,13 @@ def test_aufgaben(page):
     page.click("#modalSubmit")
     row("Geheim").locator("[aria-label=Privat]").wait_for()
     row("Geheim").get_by_text("Morgen, 09:00").wait_for()
-    # Beim Bearbeiten steht alles wieder da, ohne Auswahl ist sie frei für alle
+    # Beim Bearbeiten steht alles wieder da, ohne Auswahl kann sie jeder übernehmen
     row("Geheim").locator(".task-meta").click(force=True)  # irgendwo in der Zeile
     page.wait_for_timeout(700)
     assert [option(k).inner_text() for k in ("Deadline", "Reminder", "People")] == ["Deadline", "Morgen, 09:00", "Wer: ich"]
     option("People").click()
     page.click("#modalBody .person-chip >> text=Mara")
-    assert option("People").inner_text() == "Wer: frei"
+    assert option("People").inner_text() == "Wer: wer will"
     page.click("#modalSubmit")
     row("Geheim").get_by_text("Übernehmen").wait_for()
 
@@ -521,11 +521,12 @@ def test_listen(page):
     card("Packen").locator("[data-add]").click()
     page.wait_for_timeout(700)
     option = lambda key: page.locator(f"#modalBody [data-panel={key}]").inner_text()
-    assert (option("People"), option("Lists")) == ("Wer: frei", "Packen <i>")
+    assert (option("People"), option("Lists")) == ("Wer: ich", "Packen <i>")
     page.fill("#taskTitle", "Schlafsack")
     page.click("#modalSubmit")
     card("Packen").locator(".task", has_text="Schlafsack").wait_for()
     assert "1 offen" in card("Packen").inner_text() and not card("Packen").get_by_text("Übernehmen").count()
+    assert page.locator(".task", has_text="Schlafsack").count() == 1  # nicht noch einmal unter „Für dich“
     page.reload()
     page.wait_for_selector("#curtain", state="detached")
     page.wait_for_timeout(500)

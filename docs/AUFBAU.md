@@ -40,10 +40,10 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
 - **Aufgaben:** Gemeinsame sehen alle, jeder darf sie übernehmen und abhaken, ändern nur wer sie angelegt hat und
   Admins. Private sieht nur, wer sie angelegt hat, auch Admins nicht. Fälliges steht auch im Kalender.
   Einen Schalter für privat gibt es nicht: Wer nur sich selbst auswählt (Standard), legt eine private an, ohne Auswahl
-  ist sie frei für alle. Der Reminder (`remind_at`) geht an alle Zugewiesenen, sonst an die Person, die sie angelegt
+  sehen sie alle und wer will, übernimmt sie. Der Reminder (`remind_at`) geht an alle Zugewiesenen, sonst an die Person, die sie angelegt
   hat, und ist nach dem Verschicken leer.
 - **Listen für Aufgaben:** Wie bei Terminen privat, bis man Leute dazuholt. Eine Aufgabe in einer Liste sehen genau
-  deren Leute, `private` gilt dort nicht, und zuweisen geht nur an sie. Ändern darf sie auch, wem die Liste gehört,
+  deren Leute, `private` gilt dort nicht, und zuweisen geht nur an sie. Eingetragen ist auch dort anfangs nur man selbst. Ändern darf sie auch, wem die Liste gehört,
   verschieben nur, wer die Aufgabe angelegt hat. Aus der Liste heraus wird sie wieder privat. Löschen nimmt die Aufgaben mit.
 - **Zurück:** Jede Ansicht ist ein Eintrag im Verlauf (`rememberScreen` in `app.js`). Zurück führt zur vorigen Ansicht
   an dieselbe Stelle, bei offenem Fenster schließt es erst das Fenster.

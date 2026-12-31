@@ -1,4 +1,4 @@
-/* Aufgaben (siehe tasks.py): eigene zuerst, dann was andere haben oder noch frei ist.
+/* Aufgaben (siehe tasks.py): eigene zuerst, dann was jeder übernehmen kann oder andere haben.
    Listen klappen auf der Seite auf, darin sieht jede Person der Liste alles. Was einem darin
    zugewiesen ist, steht zusätzlich oben. Der Kreis hakt ab, Antippen öffnet. Fälliges steht auch im Kalender (events.js hört auf "taskschange"). */
 (() => {
@@ -35,7 +35,7 @@
     el.dataset.task = t.id;
     const late = t.due && !t.done && t.due < today();
     const meta = t.done ? (t.private ? LOCK : `<span>Erledigt von ${escapeHtml(t.done_by || "?")}</span>`)
-      : `${t.due ? `<span class="${late ? "late" : ""}">${dayText(t.due)}</span>` : ""}${t.remind_at ? `<span class="task-bell">${BELL}${timeText(t.remind_at)}</span>` : ""}${t.list && !within ? `<span class="task-bell">${FOLDER}${escapeHtml(t.list)}</span>` : ""}${t.private ? LOCK : t.people.map((p) => nameTag(p.name)).join("")}`;
+      : `${t.due ? `<span class="${late ? "late" : ""}">${dayText(t.due)}</span>` : ""}${t.remind_at ? `<span class="task-bell">${BELL}${timeText(t.remind_at)}</span>` : ""}${t.list && !within ? `<span class="task-bell">${FOLDER}${escapeHtml(t.list)}</span>` : ""}${t.private ? LOCK : within?.people.length === 1 ? "" : t.people.map((p) => nameTag(p.name)).join("")}`;
     el.innerHTML = `
       <button type="button" class="task-check" role="checkbox" aria-checked="${t.done}" aria-label="Erledigt"><span class="poll-check">${CHECK}</span></button>
       <div class="task-text"><b>${t.can_edit ? `<button type="button" class="task-open" aria-haspopup="dialog"></button>` : ""}</b>${meta ? `<div class="task-meta">${meta}</div>` : ""}<p class="error-text hidden" role="status"></p></div>
@@ -128,10 +128,12 @@
     const loose = tasks.filter((t) => !t.list_id);
     const still = loose.filter((t) => !t.done);
     const [done, more] = doneRows(loose.filter((t) => t.done), 0);
+    // Was in einer Liste nur für mich liegt, ist ohnehin alles meins und stünde sonst doppelt da
+    const alone = new Set(lists.filter((l) => l.people.length === 1).map((l) => l.id));
     const parts = [
-      ...group("Für dich", tasks.filter((t) => !t.done && t.mine)),
+      ...group("Für dich", tasks.filter((t) => !t.done && t.mine && !alone.has(t.list_id))),
       ...listSection(),
-      ...group("Noch frei", still.filter((t) => !t.mine && !t.people.length)),
+      ...group("Wer will?", still.filter((t) => !t.mine && !t.people.length)),
       ...group("Bei anderen", still.filter((t) => !t.mine && t.people.length)),
       ...group("Erledigt", done),
       ...more,
@@ -154,8 +156,8 @@
   async function edit(t, intoList = null) {
     const { users, me } = await fetchUsersAndMe();
     let listId = t ? t.list_id : intoList;
-    // Neu ist eine Aufgabe erst einmal nur für einen selbst, in einer Liste für alle darin frei
-    const chosen = new Set(t && !t.private ? t.people.map((p) => p.id) : listId ? [] : [me.id]);
+    // Neu ist immer nur man selbst eingetragen, auch in einer Liste
+    const chosen = new Set(t && !t.private ? t.people.map((p) => p.id) : [me.id]);
     const available = () => { const l = lists.find((x) => x.id === listId); return l ? users.filter((u) => l.people.some((p) => p.id === u.id)) : users; };
     const own = !t || t.creator === me.username;
     let regrouped = !t;
@@ -196,7 +198,7 @@
     const remindAt = () => (remindDay.value ? `${remindDay.value}T${remindTime.value || "09:00"}` : null);
     function who() {
       const names = users.filter((u) => picked().includes(u.id)).map((u) => (u.id === me.id ? "ich" : u.username));
-      if (!names.length) return "frei";
+      if (!names.length) return "wer will";
       if (names.length === available().length && names.length > 1) return "alle";
       return names[0] + (names.length > 1 ? ` +${names.length - 1}` : "");
     }
@@ -257,7 +259,6 @@
       listId = Number(chip.dataset.list) || null;
       // Aus der Liste heraus erst einmal privat, sonst sähe sie plötzlich die ganze Gruppe
       if (before && !listId) { chosen.clear(); chosen.add(me.id); regrouped = true; }
-      if (!before && listId && picked().length === 1 && chosen.has(me.id)) chosen.clear();
       showChips();
       label();
     });

@@ -535,11 +535,12 @@ def list_tasks(db: Session, me: User, a: dict):
 
 
 def create_task(db: Session, me: User, a: dict):
+    # Auch bei leerer Liste nur ich: KI-Tools schicken sie gern mit, ohne dass die Gruppe gemeint ist
+    people = _ids(db, a.get("people") or (["ich"] if a.get("private", True) else []), me)
     if a.get("list"):
         data = tasks.TaskData(title=a["title"], due=a.get("due") or None, remind_at=a.get("remind_at") or None,
-                              list_id=_task_list(db, me, a["list"])["id"], user_ids=_ids(db, a.get("people", []), me))
+                              list_id=_task_list(db, me, a["list"])["id"], user_ids=people)
         return {"id": tasks.create_task(db, me, data).id, "angelegt": True}
-    people = _ids(db, a.get("people", ["ich"] if a.get("private", True) else []), me)
     data = tasks.TaskData(title=a["title"], due=a.get("due") or None, remind_at=a.get("remind_at") or None,
                           private=a.get("private", set(people) == {me.id}), user_ids=people)
     return {"id": tasks.create_task(db, me, data).id, "angelegt": True}
@@ -560,6 +561,8 @@ def update_task(db: Session, me: User, a: dict):
         if old["list_id"] and not list_id and "people" not in a:
             # Aus einer Liste heraus erst einmal privat, sonst sähe sie plötzlich die ganze Gruppe
             people, private = [], True
+        if list_id and old["private"] and "people" not in a:
+            people = [me.id]  # Private haben niemanden eingetragen, gemeint war ich
     tasks.update_task(db, me, a["id"], tasks.TaskData(
         title=a.get("title", old["title"]), private=a.get("private", private), user_ids=people, list_id=list_id,
         **{k: (a[k] or None) if k in a else old[k] for k in ("due", "remind_at")}))
@@ -732,8 +735,8 @@ TOOLS = {t["spec"]["name"]: t for t in (
     _tool(delete_event, "Termin löschen", "Löscht einen Termin und sagt den Eingeladenen ab.", {"id": _ID}, ("id",), destructive=True),
     _tool(answer_event, "Zu- oder absagen", "Sagt für mich zu (coming true) oder ab.", {"id": _ID, "coming": {"type": "boolean"}}, ("id", "coming")),
     _tool(list_tasks, "Aufgaben ansehen", "Gemeinsame Aufgaben der Gruppe, meine privaten und die aus meinen Listen, was zuerst fällig ist oben.", {"include_done": {"type": "boolean"}, "list": {"type": "string", "description": "Nur diese Liste, nach Namen"}}, read=True),
-    _tool(create_task, "Aufgabe anlegen", "Legt eine Aufgabe an. Ohne people ist sie nur für mich und privat. Wer in people steht, bekommt sie zugewiesen und eine Meldung. Leere Liste bei people: frei für alle, die ganze Gruppe sieht sie. Der Reminder geht an alle Zugewiesenen, sonst an mich.", _TASK, ("title",)),
-    _tool(update_task, "Aufgabe ändern", "Ändert nur die angegebenen Felder. people ersetzt alle Zugewiesenen, nur ich allein macht sie privat. Leerer Text bei due oder remind_at nimmt das Datum oder den Reminder weg. Nur eigene, Admins alle gemeinsamen.", {"id": _ID, **_TASK}, ("id",), destructive=True),
+    _tool(create_task, "Aufgabe anlegen", "Legt eine Aufgabe an. Ohne people ist nur ich eingetragen und sie ist privat, das ist der Normalfall. Andere nur eintragen, wenn ich sie nenne: Sie bekommen sie zugewiesen und eine Meldung. Nur wenn ich es ausdrücklich will, private false ohne people: Alle sehen sie und wer will, übernimmt sie. Der Reminder geht an alle Zugewiesenen, sonst an mich.", _TASK, ("title",)),
+    _tool(update_task, "Aufgabe ändern", "Ändert nur die angegebenen Felder. people ersetzt alle Zugewiesenen, nur ich allein macht sie privat, eine leere Liste zeigt sie allen zum Übernehmen. Leerer Text bei due oder remind_at nimmt das Datum oder den Reminder weg. Nur eigene, Admins alle gemeinsamen.", {"id": _ID, **_TASK}, ("id",), destructive=True),
     _tool(complete_task, "Aufgabe abhaken", "Hakt eine Aufgabe ab, mit done false ist sie wieder offen.", {"id": _ID, "done": {"type": "boolean"}}, ("id",)),
     _tool(take_task, "Aufgabe übernehmen", "Trägt mich bei einer gemeinsamen Aufgabe ein, mit mine false wieder aus.", {"id": _ID, "mine": {"type": "boolean"}}, ("id",)),
     _tool(list_task_lists, "Listen ansehen", "Meine Aufgabenlisten, etwa Einkaufen oder Packen, wer sie sieht und wie viel offen ist.", read=True),
