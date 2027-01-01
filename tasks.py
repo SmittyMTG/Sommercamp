@@ -1,5 +1,5 @@
-"""Aufgaben: gemeinsame, die alle sehen und jeder übernehmen oder abhaken darf, und private,
-die nur sieht, wer sie angelegt hat. Auch Admins sehen fremde private Aufgaben nicht.
+"""Aufgaben sieht nur, wer sie angelegt hat, und wer darin eingetragen ist, auch Admins sonst nicht.
+Ausnahme sind die für „wer will“ (open_to_all): Die sehen alle, und jeder darf sie übernehmen.
 
 Eine Aufgabe kann in einer Liste liegen. Dann sehen sie genau die Leute dieser Liste, anfangs nur,
 wer die Liste angelegt hat. private spielt dort keine Rolle.
@@ -42,6 +42,9 @@ class Task(Base):
     due = Column(Date, nullable=True, index=True)
     remind_at = Column(DateTime, nullable=True)  # deutsche Ortszeit wie bei Terminen, nach dem Verschicken leer
     private = Column(Boolean, nullable=False, default=False)
+    # „Wer will“. Eigene Spalte, weil sie auch nach dem Übernehmen alle sehen, und weil eine zugewiesene
+    # nicht plötzlich alle sehen sollen, wenn die letzte Person sie abgibt.
+    open_to_all = Column(Boolean, nullable=False, default=False)
     list_id = Column(Integer, ForeignKey("task_lists.id"), nullable=True)
     creator_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     done_at = Column(DateTime, nullable=True)  # leer = offen
@@ -82,10 +85,10 @@ def _members(db: Session) -> dict[int, set[int]]:
     return members
 
 
-def _sees(task: Task, me: User, members: dict[int, set[int]]) -> bool:
+def _sees(task: Task, me: User, members: dict[int, set[int]], people: list[int]) -> bool:
     if task.list_id:
         return me.id in members.get(task.list_id, ())
-    return not task.private or task.creator_id == me.id
+    return task.open_to_all or task.creator_id == me.id or me.id in people
 
 
 def list_tasks(db: Session, me: User) -> list[dict]:
@@ -96,21 +99,23 @@ def list_tasks(db: Session, me: User) -> list[dict]:
         if p.user_id in names:
             people.setdefault(p.task_id, []).append(p.user_id)
     members, lists = _members(db), {t.id: t for t in db.query(TaskList)}
-    seen = [t for t in db.query(Task) if _sees(t, me, members)]
+    seen = [t for t in db.query(Task) if _sees(t, me, members, people.get(t.id, []))]
     still = sorted((t for t in seen if not t.done_at), key=lambda t: (t.due or date.max, t.id))
     done = sorted((t for t in seen if t.done_at), key=lambda t: t.done_at, reverse=True)
+    # Auch wenn alle Eingetragenen sie abgegeben haben, sieht sie nur noch, wer sie angelegt hat
+    private = {t.id for t in seen if not (t.list_id or t.open_to_all or people.get(t.id))}
     return [
         {
             "id": t.id,
             "title": t.title,
             "due": t.due.isoformat() if t.due else None,
             "remind_at": t.remind_at.isoformat(timespec="minutes") if t.remind_at else None,
-            "private": t.private,
+            "private": t.id in private,
             "list_id": t.list_id,
             "list": lists[t.list_id].name if t.list_id else None,
             "creator": names.get(t.creator_id, "?"),
             "people": [{"id": i, "name": names[i]} for i in people.get(t.id, [])],
-            "mine": t.private or me.id in people.get(t.id, []),
+            "mine": t.id in private or me.id in people.get(t.id, []),
             "done": bool(t.done_at),
             "done_by": names.get(t.done_by) if t.done_at else None,
             "can_edit": _may_edit(t, me, lists.get(t.list_id)),
@@ -125,8 +130,9 @@ def _may_edit(task: Task, me: User, in_list: TaskList | None) -> bool:
 
 def _visible(db: Session, me: User, task_id: int) -> Task:
     task = db.get(Task, task_id)
+    people = [uid for (uid,) in db.query(TaskPerson.user_id).filter(TaskPerson.task_id == task_id)]
     # Bei fremden privaten dieselbe Antwort wie bei gelöschten, sonst verrät sie, dass es sie gibt
-    if not task or not _sees(task, me, _members(db)):
+    if not task or not _sees(task, me, _members(db), people):
         raise HTTPException(404, "Diese Aufgabe gibt es nicht mehr")
     return task
 
@@ -165,10 +171,12 @@ def _save(db: Session, me: User, task: Task, data: TaskData) -> Task:
         remind_at = remind_at.astimezone(events.BERLIN).replace(tzinfo=None)
     if remind_at and remind_at != task.remind_at and remind_at <= events.now_berlin():
         raise HTTPException(400, "Der Reminder liegt in der Vergangenheit")
+    before = {p.user_id: p for p in db.query(TaskPerson).filter(TaskPerson.task_id == task.id)} if task.id else {}
+    # Ohne Auswahl „wer will“. Hat sie schon jemand übernommen, bleibt sie das, bis jemand die Leute ändert.
+    task.open_to_all = not private and not list_id and (not wanted or bool(task.open_to_all) and wanted == set(before))
     task.title, task.due, task.remind_at, task.private, task.list_id = title, data.due, remind_at, private, list_id
     db.add(task)
     db.flush()
-    before = {p.user_id: p for p in db.query(TaskPerson).filter(TaskPerson.task_id == task.id)}
     for uid, person in before.items():
         if uid not in wanted:
             db.delete(person)

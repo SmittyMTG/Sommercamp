@@ -552,7 +552,7 @@ def update_task(db: Session, me: User, a: dict):
         raise ToolError("Diese Aufgabe gibt es nicht")
     people, private = [p["id"] for p in old["people"]], old["private"]
     if "people" in a:
-        # Wie im Fenster der App: Nur ich allein heißt privat, mit anderen ist sie gemeinsam
+        # Wie im Fenster der App: Nur ich allein heißt privat, mit anderen sehen sie genau die
         people = _ids(db, a["people"], me)
         private = set(people) == {me.id} and old["creator"] == me.username
     list_id = old["list_id"]
@@ -734,16 +734,16 @@ TOOLS = {t["spec"]["name"]: t for t in (
     _tool(update_event, "Termin ändern", "Ändert nur die angegebenen Felder. people ersetzt die ganze Gästeliste, wer herausfällt, sieht den Termin nicht mehr.", {"id": _ID, **_EVENT}, ("id",), destructive=True),
     _tool(delete_event, "Termin löschen", "Löscht einen Termin und sagt den Eingeladenen ab.", {"id": _ID}, ("id",), destructive=True),
     _tool(answer_event, "Zu- oder absagen", "Sagt für mich zu (coming true) oder ab.", {"id": _ID, "coming": {"type": "boolean"}}, ("id", "coming")),
-    _tool(list_tasks, "Aufgaben ansehen", "Gemeinsame Aufgaben der Gruppe, meine privaten und die aus meinen Listen, was zuerst fällig ist oben.", {"include_done": {"type": "boolean"}, "list": {"type": "string", "description": "Nur diese Liste, nach Namen"}}, read=True),
-    _tool(create_task, "Aufgabe anlegen", "Legt eine Aufgabe an. Ohne people ist nur ich eingetragen und sie ist privat, das ist der Normalfall. Andere nur eintragen, wenn ich sie nenne: Sie bekommen sie zugewiesen und eine Meldung. Nur wenn ich es ausdrücklich will, private false ohne people: Alle sehen sie und wer will, übernimmt sie. Der Reminder geht an alle Zugewiesenen, sonst an mich.", _TASK, ("title",)),
-    _tool(update_task, "Aufgabe ändern", "Ändert nur die angegebenen Felder. people ersetzt alle Zugewiesenen, nur ich allein macht sie privat, eine leere Liste zeigt sie allen zum Übernehmen. Leerer Text bei due oder remind_at nimmt das Datum oder den Reminder weg. Nur eigene, Admins alle gemeinsamen.", {"id": _ID, **_TASK}, ("id",), destructive=True),
+    _tool(list_tasks, "Aufgaben ansehen", "Meine Aufgaben, die ich anderen gegeben habe, die für „wer will“ und die aus meinen Listen, was zuerst fällig ist oben.", {"include_done": {"type": "boolean"}, "list": {"type": "string", "description": "Nur diese Liste, nach Namen"}}, read=True),
+    _tool(create_task, "Aufgabe anlegen", "Legt eine Aufgabe an. Ohne people ist nur ich eingetragen und sie ist privat, das ist der Normalfall. Andere nur eintragen, wenn ich sie nenne: Nur sie und ich sehen die Aufgabe dann, und sie bekommen eine Meldung. Nur wenn ich es ausdrücklich will, private false ohne people: Alle sehen sie und wer will, übernimmt sie. Der Reminder geht an alle Zugewiesenen, sonst an mich.", _TASK, ("title",)),
+    _tool(update_task, "Aufgabe ändern", "Ändert nur die angegebenen Felder. people ersetzt alle Zugewiesenen, nur sie und ich sehen die Aufgabe, nur ich allein macht sie privat, eine leere Liste zeigt sie allen zum Übernehmen. Leerer Text bei due oder remind_at nimmt das Datum oder den Reminder weg. Nur eigene, Admins alle, die sie sehen.", {"id": _ID, **_TASK}, ("id",), destructive=True),
     _tool(complete_task, "Aufgabe abhaken", "Hakt eine Aufgabe ab, mit done false ist sie wieder offen.", {"id": _ID, "done": {"type": "boolean"}}, ("id",)),
-    _tool(take_task, "Aufgabe übernehmen", "Trägt mich bei einer gemeinsamen Aufgabe ein, mit mine false wieder aus.", {"id": _ID, "mine": {"type": "boolean"}}, ("id",)),
+    _tool(take_task, "Aufgabe übernehmen", "Trägt mich bei einer Aufgabe ein, die ich sehe, mit mine false wieder aus.", {"id": _ID, "mine": {"type": "boolean"}}, ("id",)),
     _tool(list_task_lists, "Listen ansehen", "Meine Aufgabenlisten, etwa Einkaufen oder Packen, wer sie sieht und wie viel offen ist.", read=True),
     _tool(create_task_list, "Liste anlegen", "Legt eine Liste für Aufgaben an. Ohne people sehe nur ich sie. Wer in people steht, sieht sie samt Aufgaben und bekommt eine Meldung.", _TASK_LIST, ("name",)),
     _tool(update_task_list, "Liste ändern", "Ändert Namen oder Leute einer Liste. people ersetzt alle, wer herausfällt, sieht sie nicht mehr. Nur eigene.", {"id": _ID, **_TASK_LIST}, ("id",), destructive=True),
     _tool(delete_task_list, "Liste löschen", "Löscht eine Liste samt allen Aufgaben darin, für alle. Nur eigene.", {"id": _ID}, ("id",), destructive=True),
-    _tool(delete_task, "Aufgabe löschen", "Löscht eine Aufgabe für alle. Nur eigene, Admins alle gemeinsamen.", {"id": _ID}, ("id",), destructive=True),
+    _tool(delete_task, "Aufgabe löschen", "Löscht eine Aufgabe für alle. Nur eigene, Admins alle, die sie sehen.", {"id": _ID}, ("id",), destructive=True),
     _tool(list_polls, "Umfragen ansehen", "Umfragen mit Stimmen und wer noch fehlt.", {"include_closed": {"type": "boolean"}}, read=True),
     _tool(create_poll, "Umfrage starten", "Stellt der ganzen Gruppe eine Frage mit 2 bis 12 Antworten und benachrichtigt alle. Bei offenen Fragen wie „wie viel wollt ihr ausgeben“ sinnvolle Antworten vorschlagen.", {
         "question": {"type": "string", "maxLength": 140}, "answers": {"type": "array", "items": {"type": "string", "maxLength": 80}, "minItems": 2, "maxItems": 12},

@@ -283,9 +283,10 @@ def test_aufgaben(tool, login, sent):
     as_user(tool, login, "Tom")
     assert [(t["id"], t["due"]) for t in tool.call("list_tasks")] == [(shared, None)]
     assert "gibt es nicht" in tool.call("complete_task", id=secret) and "Fehler" in tool.call("delete_task", id=shared)
-    assert tool.call("take_task", id=shared, mine=False) == {"uebernommen": False}
     assert tool.call("complete_task", id=shared) == {"erledigt": True} and tool.call("list_tasks") == []
     assert tool.call("list_tasks", include_done=True)[0]["erledigt_von"] == "Tom"
+    assert tool.call("take_task", id=shared, mine=False) == {"uebernommen": False}
+    assert tool.call("list_tasks", include_done=True) == []  # abgegeben, also wieder nur bei Mara
 
 
 def test_listen(tool, login, sent):

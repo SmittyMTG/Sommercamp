@@ -12,7 +12,7 @@ Arbeitsverzeichnis. Es gibt keinen Build-Schritt: Was in `static/` liegt, geht s
 | `auth.py` | Anmeldung und Sitzungen per Cookie, `current_user` und Admin-Prüfung |
 | `events.py` | Termine, Zu- und Absagen, Erinnerung am Vorabend ab 18 Uhr |
 | `pictures.py`, `photos.py` | Fotos zu kommenden Terminen, gesucht mit dem eigenen Sprachmodell |
-| `tasks.py` | Gemeinsame und private Aufgaben, Listen, Zuweisen, Deadline, Reminder |
+| `tasks.py` | Aufgaben und wer sie sieht, Listen, Zuweisen, Deadline, Reminder |
 | `polls.py` | Umfragen, Stimmen, Erinnerung nach einem Tag |
 | `push.py` | Meldungen aufs Handy (Web Push), Geräte und Schalter je Art |
 | `reminders.py` | Hintergrund-Schleife, ruft die Erinnerungen auf: Aufgaben jede Minute, alles andere alle fünf |
@@ -37,10 +37,10 @@ gleich benutzen. Fehler sind `HTTPException` mit deutschem Text, beim Browser ko
   vom Ding, hell und bunt, und darauf, absichtlich schlecht geklebt, Aufkleber vom eigenen Bildmodell (`tools/bildmodell.py`,
   läuft neben Ollama). Ist es nicht erreichbar, wartet nur dieser Termin. Das Bild steht schon in der ausgelieferten Seite
   (`events.next_event`), damit beim Laden nichts umspringt. Ohne `OLLAMA_URL` ist alles aus.
-- **Aufgaben:** Gemeinsame sehen alle, jeder darf sie übernehmen und abhaken, ändern nur wer sie angelegt hat und
-  Admins. Private sieht nur, wer sie angelegt hat, auch Admins nicht. Fälliges steht auch im Kalender.
-  Einen Schalter für privat gibt es nicht: Wer nur sich selbst auswählt (Standard), legt eine private an, ohne Auswahl
-  sehen sie alle und wer will, übernimmt sie. Der Reminder (`remind_at`) geht an alle Zugewiesenen, sonst an die Person, die sie angelegt
+- **Aufgaben:** Jede ist privat, bis man Leute antippt. Dann sehen sie genau diese und wer sie angelegt hat, auch Admins sonst
+  nicht. Ohne jede Auswahl heißt sie „wer will“ (`open_to_all`): Alle sehen sie, auch nachdem sie jemand übernommen hat.
+  Geben alle Eingetragenen eine zugewiesene ab, sieht sie nur noch, wer sie angelegt hat. Abhaken darf, wer sie sieht,
+  ändern nur wer sie angelegt hat und Admins, die sie sehen. Fälliges steht auch im Kalender. Der Reminder (`remind_at`) geht an alle Zugewiesenen, sonst an die Person, die sie angelegt
   hat, und ist nach dem Verschicken leer.
 - **Listen für Aufgaben:** Wie bei Terminen privat, bis man Leute dazuholt. Eine Aufgabe in einer Liste sehen genau
   deren Leute, `private` gilt dort nicht, und zuweisen geht nur an sie. Eingetragen ist auch dort anfangs nur man selbst. Ändern darf sie auch, wem die Liste gehört,

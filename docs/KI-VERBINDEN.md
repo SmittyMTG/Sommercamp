@@ -77,7 +77,7 @@ und mit Schreibrecht (Stand 31.12.2026). Abgeglichen wird, wenn man darum bittet
 Bewusst nicht dabei: Passwort ändern und Personen anlegen (das Passwort ginge an den KI-Anbieter), Profilbild
 hochladen und die IBANs der anderen.
 
-Eine neue Aufgabe ohne `people` ist privat, nur mit `private: false` sehen sie alle und wer will, übernimmt sie. Mit `list`
+Eine neue Aufgabe ohne `people` ist privat, mit `people` sehen sie nur diese Leute und man selbst. Nur mit `private: false` ohne `people` sehen sie alle und wer will, übernimmt sie. Mit `list`
 liegt sie in einer Aufgabenliste, auch dort ist ohne `people` nur man selbst eingetragen.
 
 Personen stehen mit Namen da, auch „alle“ und „ich“ gehen. Neues Werkzeug: Funktion in `assistant.py`,

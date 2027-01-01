@@ -46,6 +46,36 @@ def test_privat_stellen_darf_nur_wer_sie_angelegt_hat(login):
     assert find(login("Smitty"), task_id) is None
 
 
+def test_zugewiesene_sehen_nur_die_eingetragenen(login, ids):
+    mara, tom, lena, admin = login("Mara"), login("Tom"), login("Lena"), login("Smitty")
+    task_id = new(mara, private=True)
+    mara.put(f"/api/tasks/{task_id}", json={"title": "Zelt", "user_ids": [ids["Mara"], ids["Tom"]]})
+    assert find(tom, task_id)["mine"] and find(mara, task_id)
+    for other in (lena, admin):
+        assert find(other, task_id) is None
+        answers = [other.put(f"/api/tasks/{task_id}", json={"title": "x"}), other.put(f"/api/tasks/{task_id}/done?done=true"),
+                   other.put(f"/api/tasks/{task_id}/mine?mine=true"), other.delete(f"/api/tasks/{task_id}")]
+        assert {a.status_code for a in answers} == {404}
+    # Gibt die letzte Person sie ab, geht sie zurück an Mara und nicht an die ganze Gruppe
+    mara.put(f"/api/tasks/{task_id}", json={"title": "Zelt", "user_ids": [ids["Tom"]]})
+    tom.put(f"/api/tasks/{task_id}/mine?mine=false")
+    assert find(tom, task_id) is None and find(lena, task_id) is None
+    assert find(mara, task_id)["private"] and find(mara, task_id)["mine"]
+
+
+def test_wer_will_sehen_alle_auch_nach_dem_uebernehmen(login, ids):
+    mara, tom, lena = login("Mara"), login("Tom"), login("Lena")
+    task_id = new(mara)
+    tom.put(f"/api/tasks/{task_id}/mine?mine=true")
+    mara.put(f"/api/tasks/{task_id}", json={"title": "Großes Zelt", "user_ids": [ids["Tom"]]})
+    assert find(lena, task_id)["title"] == "Großes Zelt"
+    tom.put(f"/api/tasks/{task_id}/mine?mine=false")
+    assert find(lena, task_id)["people"] == [] and not find(lena, task_id)["private"]
+    # Ausdrücklich jemand anderem gegeben: nur noch für die Person
+    mara.put(f"/api/tasks/{task_id}", json={"title": "Zelt", "user_ids": [ids["Lena"]]})
+    assert find(lena, task_id) and find(tom, task_id) is None
+
+
 def test_uebernehmen_abhaken_und_rechte(login):
     mara, tom = login("Mara"), login("Tom")
     task_id = new(mara)

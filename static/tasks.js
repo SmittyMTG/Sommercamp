@@ -4,7 +4,6 @@
 (() => {
   const box = document.getElementById("taskList");
   const CHECK = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.500l4 4 8-9"/></svg>`;
-  const LOCK = `<svg class="ico" viewBox="0 0 24 24" aria-label="Privat"><rect x="5" y="10.500" width="14" height="10" rx="2.500"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/></svg>`;
   const CALENDAR = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="15" rx="3.500"/><path d="M4 10.500h16M8.500 3.500v4M15.500 3.500v4"/></svg>`;
   const BELL = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.500a2.200 2.200 0 0 0 4 0"/></svg>`;
   const PERSON = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.500 20.500a7.500 7.500 0 0 1 15 0"/></svg>`;
@@ -34,8 +33,8 @@
     el.className = `task${t.done ? " mine done" : ""}`;
     el.dataset.task = t.id;
     const late = t.due && !t.done && t.due < today();
-    const meta = t.done ? (t.private ? LOCK : `<span>Erledigt von ${escapeHtml(t.done_by || "?")}</span>`)
-      : `${t.due ? `<span class="${late ? "late" : ""}">${dayText(t.due)}</span>` : ""}${t.remind_at ? `<span class="task-bell">${BELL}${timeText(t.remind_at)}</span>` : ""}${t.list && !within ? `<span class="task-bell">${FOLDER}${escapeHtml(t.list)}</span>` : ""}${t.private ? LOCK : within?.people.length === 1 ? "" : t.people.map((p) => nameTag(p.name)).join("")}`;
+    const meta = t.done ? (t.private ? "" : `<span>Erledigt von ${escapeHtml(t.done_by || "?")}</span>`)
+      : `${t.due ? `<span class="${late ? "late" : ""}">${dayText(t.due)}</span>` : ""}${t.remind_at ? `<span class="task-bell">${BELL}${timeText(t.remind_at)}</span>` : ""}${t.list && !within ? `<span class="task-bell">${FOLDER}${escapeHtml(t.list)}</span>` : ""}${t.private || within?.people.length === 1 ? "" : t.people.map((p) => nameTag(p.name)).join("")}`;
     el.innerHTML = `
       <button type="button" class="task-check" role="checkbox" aria-checked="${t.done}" aria-label="Erledigt"><span class="poll-check">${CHECK}</span></button>
       <div class="task-text"><b>${t.can_edit ? `<button type="button" class="task-open" aria-haspopup="dialog"></button>` : ""}</b>${meta ? `<div class="task-meta">${meta}</div>` : ""}<p class="error-text hidden" role="status"></p></div>

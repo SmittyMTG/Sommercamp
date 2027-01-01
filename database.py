@@ -138,12 +138,14 @@ Base.metadata.create_all(bind=engine)
 # create_all legt nur fehlende TABELLEN an, keine fehlenden SPALTEN auf bereits
 # bestehenden Tabellen. Diese kleine Selbst-Migration holt neue Spalten nach,
 # damit weder hier noch auf dem Server manuell ALTER TABLE gefahren werden muss.
-def _ensure_column(table: str, column: str, ddl_type: str, default_sql: str = ""):
+def _ensure_column(table: str, column: str, ddl_type: str, default_sql: str = "", fill: str = ""):
     with engine.connect() as conn:
         existing = {row[1] for row in conn.exec_driver_sql(f"PRAGMA table_info({table})")}
         # Fehlt die ganze Tabelle, legt create_all sie gleich vollständig an
         if existing and column not in existing:
             conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {ddl_type} {default_sql}")
+            if fill:  # Werte für bestehende Zeilen, nur dieses eine Mal
+                conn.exec_driver_sql(fill)
             conn.commit()
 
 
@@ -162,6 +164,8 @@ _ensure_column("polls", "imported", "BOOLEAN", "NOT NULL DEFAULT 0")
 _ensure_column("events", "shared", "BOOLEAN", "NOT NULL DEFAULT 0")
 _ensure_column("tasks", "remind_at", "DATETIME")
 _ensure_column("tasks", "list_id", "INTEGER")
+_ensure_column("tasks", "open_to_all", "BOOLEAN", "NOT NULL DEFAULT 0",
+               "UPDATE tasks SET open_to_all = 1 WHERE NOT private AND list_id IS NULL AND id NOT IN (SELECT task_id FROM task_people)")
 
 
 # Analoge Selbst-Migration für Indizes: index=True auf einer Column wirkt nur bei

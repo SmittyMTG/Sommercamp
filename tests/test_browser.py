@@ -511,8 +511,9 @@ def test_aufgaben(page):
     page.fill("#taskRemindDay", page.evaluate("new Date(Date.now() + 864e5).toLocaleDateString('sv-SE')"))
     assert option("Reminder").inner_text() == "Morgen, 09:00"
     page.click("#modalSubmit")
-    row("Geheim").locator("[aria-label=Privat]").wait_for()
     row("Geheim").get_by_text("Morgen, 09:00").wait_for()
+    assert row("Geheim").locator(".task-meta").inner_text().strip() == "Morgen, 09:00"  # privat ist normal, kein Zeichen
+    assert not row("Geheim").locator("[aria-label=Privat]").count()
     # Beim Bearbeiten steht alles wieder da, ohne Auswahl kann sie jeder übernehmen
     row("Geheim").locator(".task-meta").click(force=True)  # irgendwo in der Zeile
     page.wait_for_timeout(700)
