@@ -486,14 +486,15 @@ def test_aufgaben(page):
     due = page.evaluate("new Date().toLocaleDateString('sv-SE')")
     # Anfangs ist alles eingeklappt, nur man selbst ist ausgewählt
     option = lambda key: page.locator(f"#modalBody [data-panel={key}]")
-    assert [option(k).inner_text() for k in ("Deadline", "Reminder", "People")] == ["Deadline", "Reminder", "Wer: ich"]
+    who = lambda: (option("People").locator("span").first.inner_text(), option("People").get_attribute("aria-label"), option("People").locator(".poll-faces > *").count())
+    assert [option(k).inner_text() for k in ("Deadline", "Reminder")] == ["Deadline", "Reminder"] and who() == ("Wer", "Wer: Mara", 1)
     assert not page.locator(".task-panel:visible").count() and not page.query_selector("#taskPrivate")
     option("Deadline").click()
     page.fill("#taskDue", due)
     option("People").click()
     assert not page.is_visible("#taskDue") and option("Deadline").inner_text() == "Heute"
     page.click("#modalBody .person-chip >> text=Tom")
-    assert option("People").inner_text() == "Wer: ich +1"
+    assert who() == ("Wer", "Wer: Mara, Tom", 2)
     page.click("#modalSubmit")
     row("Sonnencreme <b>").get_by_text("Heute").wait_for()
     # Fälliges steht auch im Kalender und führt zurück zur Aufgabe
@@ -517,10 +518,10 @@ def test_aufgaben(page):
     # Beim Bearbeiten steht alles wieder da, ohne Auswahl kann sie jeder übernehmen
     row("Geheim").locator(".task-meta").click(force=True)  # irgendwo in der Zeile
     page.wait_for_timeout(700)
-    assert [option(k).inner_text() for k in ("Deadline", "Reminder", "People")] == ["Deadline", "Morgen, 09:00", "Wer: ich"]
+    assert [option(k).inner_text() for k in ("Deadline", "Reminder")] == ["Deadline", "Morgen, 09:00"] and who() == ("Wer", "Wer: Mara", 1)
     option("People").click()
     page.click("#modalBody .person-chip >> text=Mara")
-    assert option("People").inner_text() == "Wer: wer will"
+    assert who() == ("Wer will", "Wer will", 0)
     page.click("#modalSubmit")
     row("Geheim").get_by_text("Übernehmen").wait_for()
 
@@ -539,8 +540,8 @@ def test_listen(page):
     # Neue Listen sind gleich offen
     card("Packen").locator("[data-add]").click()
     page.wait_for_timeout(700)
-    option = lambda key: page.locator(f"#modalBody [data-panel={key}]").inner_text()
-    assert (option("People"), option("Lists")) == ("Wer: ich", "Packen <i>")
+    option = lambda key: page.locator(f"#modalBody [data-panel={key}]")
+    assert (option("People").get_attribute("aria-label"), option("Lists").inner_text()) == ("Wer: Mara", "Packen <i>")
     page.fill("#taskTitle", "Schlafsack")
     page.click("#modalSubmit")
     card("Packen").locator(".task", has_text="Schlafsack").wait_for()

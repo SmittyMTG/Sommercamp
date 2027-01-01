@@ -10,6 +10,7 @@
   const FOLDER = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 8a2.500 2.500 0 0 1 2.500-2.500h3.200l2.300 2.500H18a2.500 2.500 0 0 1 2.500 2.500v6A2.500 2.500 0 0 1 18 19H6a2.500 2.500 0 0 1-2.500-2.500z"/></svg>`;
   const CHEVRON = `<svg class="ico fold-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.500 6.500 6.500L9 18.500"/></svg>`;
   const DONE_ROWS = 5;
+  const FACES = 5; // mehr passen nicht in den Knopf
   let tasks = [];
   let lists = [];
   let loaded = "";
@@ -167,7 +168,7 @@
       submitLabel: t ? "Speichern" : "Erstellen",
       bodyHtml: `
         <label>Was?<input type="text" id="taskTitle" maxlength="120" autocomplete="off"></label>
-        <div class="task-options">${option("Deadline", CALENDAR)}${option("Reminder", BELL)}${option("People", PERSON)}${own && lists.length ? option("Lists", FOLDER) : ""}</div>
+        <div class="task-options">${option("Deadline", CALENDAR)}${option("Reminder", BELL)}${option("People", "")}${own && lists.length ? option("Lists", FOLDER) : ""}</div>
         <div id="taskDeadline" class="task-panel hidden"><input type="date" id="taskDue" aria-label="Deadline"></div>
         <div id="taskReminder" class="task-panel event-when hidden"><input type="date" id="taskRemindDay" aria-label="Reminder, Tag"><input type="time" id="taskRemindTime" aria-label="Reminder, Uhrzeit"></div>
         <div id="taskPeople" class="task-panel person-chips hidden"></div>
@@ -195,21 +196,25 @@
       document.getElementById("taskLists").innerHTML = [{ id: "", name: "Keine" }, ...lists].map((l) => chip(`data-list="${l.id}"`, l.name, "#fff", (listId || "") === l.id)).join("");
     }
     const remindAt = () => (remindDay.value ? `${remindDay.value}T${remindTime.value || "09:00"}` : null);
-    function who() {
-      const names = users.filter((u) => picked().includes(u.id)).map((u) => (u.id === me.id ? "ich" : u.username));
-      if (!names.length) return "wer will";
-      if (names.length === available().length && names.length > 1) return "alle";
-      return names[0] + (names.length > 1 ? ` +${names.length - 1}` : "");
+    // Die Gesichter stehen im Knopf selbst. Ohne Auswahl sehen sie alle, das muss man dem Knopf ansehen.
+    function showWho() {
+      const names = users.filter((u) => picked().includes(u.id)).map((u) => u.username);
+      const b = buttons.find((x) => x.dataset.panel === "People");
+      const faces = names.length > FACES ? names.slice(0, FACES - 1) : names;
+      b.innerHTML = names.length ? `<span>Wer</span><span class="poll-faces">${faces.map((n) => avatarCircleHtml(n, 24)).join("")}</span>${names.length > faces.length ? `<span>+${names.length - faces.length}</span>` : ""}` : `${PERSON}<span>Wer will</span>`;
+      b.setAttribute("aria-label", names.length ? `Wer: ${names.join(", ")}` : "Wer will");
     }
     // Zugeklappt zeigt der Knopf, was dahinter eingestellt ist
     function label() {
-      const texts = { Deadline: due.value && dayText(due.value), Reminder: remindAt() && timeText(remindAt()), People: `Wer: ${who()}`, Lists: lists.find((l) => l.id === listId)?.name };
+      const texts = { Deadline: due.value && dayText(due.value), Reminder: remindAt() && timeText(remindAt()), Lists: lists.find((l) => l.id === listId)?.name };
+      showWho();
       for (const b of buttons) {
         const key = b.dataset.panel;
+        if (key === "People") continue;
         const name = key === "Lists" ? "Liste" : key;
         b.querySelector("span").textContent = texts[key] || name;
-        b.classList.toggle("set", key !== "People" && !!texts[key]);
-        if (key !== "People") b.setAttribute("aria-label", texts[key] ? `${name}: ${texts[key]}` : name);
+        b.classList.toggle("set", !!texts[key]);
+        b.setAttribute("aria-label", texts[key] ? `${name}: ${texts[key]}` : name);
       }
     }
     title.value = t?.title || "";

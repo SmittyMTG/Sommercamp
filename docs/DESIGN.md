@@ -14,7 +14,7 @@ Dunkles, flüssiges Glas wie bei Apple. Ruhig und erwachsen, nicht verspielt.
 - Icons sind Linien-SVGs der Klasse `ico`, keine Emojis.
 - Keine Erklärtexte. Ein Knopf sagt, was er tut.
 - Nicht alles auf einmal: Was man selten braucht, steckt im Fenster hinter einem kleinen Glas-Knopf (`.task-options`).
-  Zugeklappt zeigt der Knopf, was eingestellt ist.
+  Zugeklappt zeigt der Knopf, was eingestellt ist, bei „Wer“ die Profilbilder.
 - Aufgaben öffnet ein Tipp auf die Zeile, ohne Drei-Punkte-Knopf. Kreis und „Übernehmen“ bleiben eigene Knöpfe.
   Privat ist der Normalfall und bekommt kein Zeichen, auch kein Schloss. Steht jemand dabei, sieht die Person sie.
 - „Mehr“ sitzt oben neben dem Profilbild, unten sind höchstens fünf Punkte: Mehr passen am Handy nicht nebeneinander.
